@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>ApexLab</title
+  ><style>
+    body {
+      background: #12131a;
+      color: white;
+      font: 14px/1.5 Arial;
+      width: 320px;
+      padding: 15px;
+    }
+    button {
+      padding: 10px;
+      background: #e52d28;
+      color: white;
+      border: 0;
+      border-radius: 5px;
+    }
+    p {
+      color: #c4c8d7;
+    }
+  </style>
+  <h2>ApexLab • Adapter</h2>
+  <p>
+    Bots can break game rules. Only use on a cooperating game with permission
+    from the game owner and other players. This adapter depends on the host
+    supplying the reference driver and observations.
+  </p>
+  <input type="file" id="files" multiple accept=".onnx,.json" />
+  <p>
+    <label
+      ><input type="checkbox" id="ok" /> I have the required permission</label
+    >
+  </p>
+  <button id="start">Run for 60 seconds</button>
+  <button id="stop">Stop</button>
+  <p id="status" role="status"></p>
+  <script src="panel.js"></script>
+</html>

@@ -15,3 +15,7 @@ The Academy uses a bounded numeric assignment language shared by sliders and the
 ## Phase 3 · Policy training and evaluation
 
 Use one TypeScript residual PPO implementation for browser and Python workers to preserve identical model features and avoid duplicating a training stack. The ONNX graph contains the linear adjustment layer. Metadata identifies the required base driver. Import checks the weights and graph bytes before use.
+
+## Phase 4 · Model races and room records
+
+Store rankings in memory for server-verified one-lap ghost rooms. Verify with an independent state advanced from the same server inputs. The opt-in extension only supports the project's linear ONNX policy and collaborating pages.

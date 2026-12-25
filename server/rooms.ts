@@ -1,3 +1,5 @@
+import { Standings } from "./board";
+import { checkModel, drive, type Model } from "../sim/policy";
 import { randomBytes } from "node:crypto";
 import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
@@ -13,6 +15,8 @@ import {
   type Input,
 } from "../sim/physics";
 type Driver = {
+  model?: Model;
+  replica?: Car;
   key: string;
   socket: WebSocket;
   ready: boolean;
@@ -71,7 +75,8 @@ function bounded(x: unknown, min: number, max: number) {
   return typeof x === "number" && Number.isFinite(x) ? clamp(x, min, max) : min;
 }
 export function rooms(server: Server) {
-  const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+  const rankings = new Standings();
   const active = new Map<string, Room>();
   server.on("upgrade", (req, socket, head) => {
     if (req.url !== "/rooms") return;
@@ -105,6 +110,15 @@ export function rooms(server: Server) {
       try {
         const m = JSON.parse(String(raw));
         if (!driver) {
+          if (m.cmd === "board") {
+            send(socket, {
+              board: rankings.list(
+                Math.floor(bounded(m.track, 0, tracks.length - 1)),
+              ),
+            });
+            return;
+          }
+          const model = m.model ? checkModel(m.model) : undefined;
           if (m.cmd === "create") {
             const code = randomBytes(3).toString("hex").toUpperCase();
             const track = Math.floor(bounded(m.track, 0, tracks.length - 1)),
@@ -145,7 +159,13 @@ export function rooms(server: Server) {
               key: randomBytes(16).toString("hex"),
               input: neutral(),
               color: /^#[a-f0-9]{6}$/i.test(m.color) ? m.color : "#ff3027",
-              name: String(m.name || "Guest").slice(0, 16),
+              model,
+              name:
+                (model
+                  ? model.kind === "Imitation"
+                    ? "BC · "
+                    : "PPO · "
+                  : "") + String(m.name || "Guest").slice(0, 16),
               away: 0,
               lastReset: 0,
               ready: false,
@@ -182,19 +202,22 @@ export function rooms(server: Server) {
             room.drivers.every((d) => d.ready && !d.away)
           ) {
             room.start = Date.now() + 5500;
+            if (!room.contact && room.laps === 1)
+              room.drivers.forEach((d, i) => (d.replica = grid(room!.t, i)));
             room.cars = Array.from(
               { length: room.drivers.length + room.bots },
               (_, i) => grid(room!.t, i, defaults, room!.laps),
             );
           }
           update(room);
-        } else if (m.cmd === "drive") {
+        } else if (m.cmd === "drive" && !driver.model) {
           driver.input = {
             gas: bounded(m.gas, 0, 1),
             brake: bounded(m.brake, 0, 1),
             steer: bounded(m.steer, -1, 1),
           };
         } else if (m.cmd === "reset" && Date.now() - driver.lastReset > 3000) {
+          driver.replica = undefined;
           driver.lastReset = Date.now();
           reset(room.cars[room.drivers.indexOf(driver)], room.t);
         }
@@ -237,7 +260,34 @@ export function rooms(server: Server) {
         abs: r.assist !== "Simulator",
       };
       while (r.tick < max) {
+        r.drivers.forEach((d, i) => {
+          if (d.model && !r.cars[i].done) {
+            if (r.tick % 16 === 0)
+              d.input = drive(d.model, r.cars[i], r.t, r.contact ? r.cars : []);
+            controls.set(i, d.input);
+          }
+          if (d.replica)
+            advance([d.replica], r.t, setup, controls, 1, 1, false);
+        });
         advance(r.cars, r.t, setup, controls, r.laps, r.skill, r.contact);
+        r.drivers.forEach((d, i) => {
+          if (d.replica && r.cars[i].done) {
+            rankings.record(
+              r.track,
+              r.cars[i],
+              d.replica,
+              d.name,
+              d.model
+                ? d.model.kind === "Imitation"
+                  ? "Imitation"
+                  : "PPO"
+                : "Human",
+              r.weather,
+              r.assist,
+            );
+            d.replica = undefined;
+          }
+        });
         r.tick++;
       }
       if (frame % 3 === 0) {

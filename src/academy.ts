@@ -144,7 +144,7 @@ export function options(selected: number) {
 export function menu(tab: string) {
   return (
     '<div class="eduTabs">' +
-    ["Lessons", "Training"]
+    ["Lessons", "Training", "Models"]
       .map(
         (name) =>
           '<button class="' +
@@ -193,6 +193,7 @@ export async function academy() {
   };
 }
 async function more(_name: string) {
+  if (_name === "Models") return (await import("./models")).models;
   return (await import("./training")).training;
 }
 function lesson(el: HTMLElement) {

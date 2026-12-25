@@ -474,16 +474,18 @@ export function advance(
         (Math.abs(c.d) > t.data.width / 2 && c.u < 4))
     )
       reset(c, t, cfg);
-    const draft = cars.some(
-      (b) =>
-        b !== c &&
-        !b.done &&
-        b.s - c.s > 4 &&
-        b.s - c.s < 30 &&
-        Math.abs(b.d - c.d) < 2,
-    )
-      ? 1
-      : 0;
+    const draft =
+      contact &&
+      cars.some(
+        (b) =>
+          b !== c &&
+          !b.done &&
+          b.s - c.s > 4 &&
+          b.s - c.s < 30 &&
+          Math.abs(b.d - c.d) < 2,
+      )
+        ? 1
+        : 0;
     const input = controls.get(c.id);
     step(
       c,

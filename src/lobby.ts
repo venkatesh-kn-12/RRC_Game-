@@ -1,3 +1,6 @@
+import { runs } from "./records";
+import type { Model } from "../sim/policy";
+let selectedModel: Model | undefined;
 import { config, builtins, esc, teams, save } from "./state";
 import { mapData, filters, attribution, inGroup } from "./maps";
 import { tracks } from "../sim/tracks";
@@ -12,6 +15,7 @@ let socket: WebSocket | undefined,
   retries = 0;
 export const net = {
   id: 0,
+  model: undefined as Model | undefined,
   start: 0,
   names: [] as string[],
   colors: [] as string[],
@@ -34,6 +38,8 @@ function leave() {
   key = code = "";
   playing = false;
   net.cars = [];
+  net.model = undefined;
+  selectedModel = undefined;
   net.names = [];
   net.colors = [];
   net.self = undefined;
@@ -77,7 +83,20 @@ export function lobby(invitation = "") {
   picker = "";
   popup(
     "Multiplayer",
-    `<section class="brief"><label class="field">Driver name <input maxlength="16" id="driver" value="${esc(config.driver)}"></label><div class="entry"><div class="panel">${header("Host a race")}<p>Pick a track and invite up to seven friends. Add AI drivers to fill the grid.</p><button class="primary" id="host">Create room ${icon("arrow", 18)}</button></div><div class="panel">${header("Race with friends")}<input placeholder="Room code" id="code" maxlength="6" autocomplete="off" value="${esc(invitation)}"><button class="secondary" id="join">Join room</button></div></div><p class="error"></p></section>`,
+    `<section class="brief"><label class="field">Driver name <input maxlength="16" id="driver" value="${esc(config.driver)}"></label><label class="field">Controls<select id="pilotChoice"><option value="-1">Manual</option>${runs()
+      .map(
+        (r, i) =>
+          '<option value="' +
+          i +
+          '">' +
+          esc(r.model.name) +
+          " · " +
+          r.model.kind +
+          "</option>",
+      )
+      .join(
+        "",
+      )}</select></label><div class="entry"><div class="panel">${header("Host a race")}<p>Pick a track and invite up to seven friends. Add AI drivers to fill the grid.</p><button class="primary" id="host">Create room ${icon("arrow", 18)}</button></div><div class="panel">${header("Race with friends")}<input placeholder="Room code" id="code" maxlength="6" autocomplete="off" value="${esc(invitation)}"><button class="secondary" id="join">Join room</button></div></div><p class="error"></p></section>`,
   );
   modal.addEventListener("close", cancel);
   $("host").onclick = () => connect("create");
@@ -229,6 +248,8 @@ function connect(cmd: string) {
     socket.close();
   }
   if ($("driver")) {
+    selectedModel = runs()[+$("pilotChoice").value]?.model;
+    net.model = selectedModel;
     config.driver = $("driver").value.trim() || "Guest Driver";
     save();
   }
@@ -243,6 +264,9 @@ function connect(cmd: string) {
       code,
       key,
       name: config.driver,
+      model: selectedModel
+        ? { ...selectedModel, scores: [], note: "", name: "Driver" }
+        : undefined,
       ...localRules(),
       color: config.color || teams[config.team][1],
     });

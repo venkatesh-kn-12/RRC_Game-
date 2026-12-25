@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "ApexLab policy adapter",
+  "version": "0.1.0",
+  "description": "Run a local ApexLab correction policy on a cooperating page you have permission to automate.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_popup": "panel.html" }
+}

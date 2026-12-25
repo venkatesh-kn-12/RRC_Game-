@@ -141,7 +141,7 @@ export function hud(
       order
         .map((c, i) =>
           Math.abs(i - pos + 1) < 4
-            ? `<div class="order ${c === me ? "me" : ""}"><b>${i + 1}</b><i style="background:${teams[c.id % 6][1]}"></i><span>${c === me ? "YOU" : esc(net.names[c.id] || names[c.id])}</span><strong>${c.done ? "FIN" : i === 0 ? "LEAD" : "+" + Math.max(0, (order[0].s - c.s) / Math.max(c.u, 22)).toFixed(1)}</strong></div>`
+            ? `<div class="order ${c === me ? "me" : ""}"><b>${i + 1}</b><i style="background:${teams[c.id % 6][1]}"></i><span>${c === me && !net.model && !net.names[c.id]?.endsWith(" · 1") ? "YOU" : esc(net.names[c.id] || names[c.id])}</span><strong>${c.done ? "FIN" : i === 0 ? "LEAD" : "+" + Math.max(0, (order[0].s - c.s) / Math.max(c.u, 22)).toFixed(1)}</strong></div>`
             : "",
         )
         .join("");

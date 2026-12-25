@@ -1,7 +1,7 @@
 import { textureBudget } from "./budget";
 import * as T from "three";
 import { session, storeSamples } from "./records";
-import { example, type Example } from "../sim/policy";
+import { drive as modelDrive, example, type Example } from "../sim/policy";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { app, stage, btn, go, modal, notice, popup } from "./main";
 import {
@@ -89,6 +89,11 @@ export function start(page: string, mode: number) {
   environment.dispose();
   generator.dispose();
   let raf = 0;
+  const duel = !online && !sandbox && !garage && session.opponent,
+    watch = online ? net.model : session.watch;
+  session.watch = session.opponent = undefined;
+  if (duel)
+    net.names = [watch ? watch.kind + " · 1" : "You", duel.kind + " · 2"];
   const recording = trial && !garage && !sandbox ? session.record : undefined;
   session.record = undefined;
   const recorded: Example[] = [];
@@ -102,6 +107,7 @@ export function start(page: string, mode: number) {
     cancelAnimationFrame(raf);
     abort.abort();
     audio.update();
+    if (duel) net.names = [];
     if (online) net.leave();
     for (const world of [scene, room])
       world.traverse((o) => {
@@ -179,7 +185,7 @@ export function start(page: string, mode: number) {
     raf = requestAnimationFrame(render);
     return clean;
   }
-  const t = new Circuit(course()),
+  const t = new Circuit(duel ? course(cfg.track, "Clear") : course()),
     setup = online
       ? {
           ...defaults,
@@ -190,20 +196,22 @@ export function start(page: string, mode: number) {
       : structuredClone(cfg.setup),
     hz = setup.hz,
     h = 1 / hz,
-    laps = sandbox ? 999 : trial ? 1 : cfg.laps;
+    laps = sandbox ? 999 : trial || duel ? 1 : cfg.laps;
   const skill =
     cfg.difficulty === "Easy" ? 0.76 : cfg.difficulty === "Hard" ? 1.04 : 0.91;
   const player = online ? net.id : 0,
-    total = online
-      ? net.names.length + cfg.bots
-      : trial || sandbox
-        ? 1
-        : cfg.bots + 1;
+    total = duel
+      ? 2
+      : online
+        ? net.names.length + cfg.bots
+        : trial || sandbox
+          ? 1
+          : cfg.bots + 1;
   const cars = Array.from({ length: total }, (_, i) =>
       grid(t, i, setup, sandbox ? 1 : laps),
     ),
     me = cars[player];
-  if (!online && !trial && !sandbox && total > 1) {
+  if (!duel && !online && !trial && !sandbox && total > 1) {
     const mid = Math.min(total - 1, Math.floor(total / 2));
     Object.assign(me, grid(t, mid, setup, sandbox ? 1 : laps), { id: 0 });
     Object.assign(cars[mid], grid(t, 0, setup, sandbox ? 1 : laps), {
@@ -366,7 +374,7 @@ export function start(page: string, mode: number) {
     $("hud").append(el);
     return el;
   });
-  if (online)
+  if (online || duel)
     $("lab").querySelector<HTMLElement>("[data-go=auto]")!.hidden = true;
   if (intro) {
     app
@@ -456,6 +464,7 @@ export function start(page: string, mode: number) {
       input.brake = 1;
       input.steer = 0;
     }
+    if (watch) Object.assign(input, modelDrive(watch, me, t, cars));
     if (online && elapsed - lastSend > 1 / 40) {
       net.send(input);
       lastSend = elapsed;
@@ -504,7 +513,7 @@ export function start(page: string, mode: number) {
             '<div class="field"><b>P' +
             (i + 1) +
             " &nbsp; " +
-            (c === me ? "You" : esc(net.names[c.id] || names[c.id])) +
+            (c === me && !watch ? "You" : esc(net.names[c.id] || names[c.id])) +
             "</b>" +
             (c.done ? formatTime(c.tick / hz) : "Racing") +
             "</div>",
@@ -609,7 +618,11 @@ export function start(page: string, mode: number) {
           recorded.length < 2500
         )
           recorded.push(example(me, t, input, recording));
-        if (auto) Object.assign(input, pilot(me, t, cars, 1));
+        if (watch && me.tick % Math.round(hz / 15) === 0)
+          Object.assign(input, modelDrive(watch, me, t, cars));
+        else if (auto && !watch) Object.assign(input, pilot(me, t, cars, 1));
+        if (duel && me.tick % Math.round(hz / 15) === 0)
+          controls.set(1, modelDrive(duel, cars[1], t, cars));
         if (sandbox && me.fuel < 1) me.fuel = setup.fuel;
         advance(
           cars,
