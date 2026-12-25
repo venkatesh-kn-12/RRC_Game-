@@ -31,3 +31,7 @@ Keep progress in a local guest profile with export and deletion. Add a driver gu
 ### Docker verification
 
 Fixed production delivery of the Three.js module and training worker. Checked both Compose services, browser training and a two-player race through the published ports.
+
+## Phase 7A · Independent policies
+
+Add two trained actors, Python PPO, a bounded local queue, comparison tables, worker inference, held-out laps and runtime parity checks.

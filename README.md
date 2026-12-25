@@ -48,6 +48,8 @@ Begin with Assisted. Use the distance boards as landmarks. Brake while the car i
 
 ## Learn and train
 
+[Independent PPO drivers](docs/phase-7-a.md) can race immediately from Academy → Models. Choose the mixed or single baseline in either seat. Start the Python queue with npm run train to fit a new driver. The earlier offline experiments remain available below the neural panel.
+
 Open **Academy** for the short lessons. Quiz progress is local. Under **Training**, choose the browser target and start eight updates. Compare the next run, or use a recording from a manual time trial for imitation. Track progress and estimates are explained in the [training report](docs/phase-3.md). **Models** compares your saved policy with your own driving or another policy. The multiplayer entry panel lets each person choose a saved policy.
 
 **RC Studio** provides a virtual bench, disturbance tests, a printable floor plan and chassis export. Read the [hardware guidance](hardware/README.md) before interpreting the estimates. The included templates are disarmed examples with no physical motor output.

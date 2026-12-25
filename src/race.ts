@@ -1,5 +1,7 @@
 import { textureBudget } from "./budget";
 import * as T from "three";
+import { WebDriver } from "./inference";
+import { observe, controls as toControls } from "../sim/neural";
 import { session, storeSamples } from "./records";
 import { drive as modelDrive, example, type Example } from "../sim/policy";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -94,11 +96,28 @@ export function start(page: string, mode: number) {
     watch = online ? net.model : session.watch;
   session.watch = session.opponent = undefined;
   if (duel)
-    net.names = [watch ? watch.kind + " · 1" : "You", duel.kind + " · 2"];
+    net.names = [
+      watch ? (watch.network?.meta.kind || watch.kind) + " · 1" : "You",
+      (duel.network?.meta.kind || duel.kind) + " · 2",
+    ];
   const recording = trial && !garage && !sandbox ? session.record : undefined;
   session.record = undefined;
   const recorded: Example[] = [];
+  const brains = [watch, duel].map((m) =>
+    !online && m && m.network
+      ? {
+          worker: new WebDriver(m.network),
+          prev: [0, 0],
+          rays: m.network.meta.rays,
+          tick: -1,
+          busy: false,
+        }
+      : undefined,
+  );
+  let crashedDemo = false;
   const clean = () => {
+    for (const b of brains) b?.worker.close();
+    if (crashedDemo) recorded.length = 0;
     if (recording)
       notice(
         storeSamples(recorded)
@@ -465,7 +484,10 @@ export function start(page: string, mode: number) {
       input.brake = 1;
       input.steer = 0;
     }
-    if (watch) Object.assign(input, modelDrive(watch, me, t, cars));
+    if (watch && !watch.network)
+      Object.assign(input, modelDrive(watch, me, t, cars));
+    if (online && watch?.network && net.self)
+      Object.assign(input, { gas: net.self.gas, brake: net.self.brake });
     if (online && elapsed - lastSend > 1 / 40) {
       net.send(input);
       lastSend = elapsed;
@@ -600,6 +622,37 @@ export function start(page: string, mode: number) {
     if (count > 0) return;
     acc += dt;
     while (acc >= h && !me.done) {
+      if (!online && me.tick % Math.round(hz / 15) === 0) {
+        brains.forEach((b, i) => {
+          if (!b || b.busy || b.tick === me.tick || cars[i].done) return;
+          b.busy = true;
+          const tick = me.tick;
+          b.worker
+            .run(observe(cars[i], t, b.prev, b.rays))
+            .then((y) => {
+              const u = toControls(y);
+              b.prev = [u.steer, u.gas - u.brake];
+            })
+            .catch(() => {
+              b.prev = [0, -1];
+              notice("Driver inference failed");
+            })
+            .finally(() => {
+              b.tick = tick;
+              b.busy = false;
+            });
+        });
+        if (brains.some((b) => b?.busy)) {
+          acc = Math.min(acc, 0.12);
+          break;
+        }
+      }
+      brains.forEach((b, i) => {
+        if (b) {
+          if (i === 0) Object.assign(input, toControls(b.prev));
+          else controls.set(i, toControls(b.prev));
+        }
+      });
       if (!online)
         cars.forEach((c, i) => {
           const p = previous[i];
@@ -618,11 +671,25 @@ export function start(page: string, mode: number) {
           Math.abs(me.d) < t.data.width * 0.45 &&
           recorded.length < 2500
         )
-          recorded.push(example(me, t, input, recording));
-        if (watch && me.tick % Math.round(hz / 15) === 0)
+          recorded.push({
+            ...example(me, t, input, recording),
+            track: cfg.track,
+            raw: [
+              ...observe(
+                me,
+                t,
+                recorded.at(-1)?.raw?.slice(-2) ?? [0, 0],
+                recording.rays,
+              ),
+              input.steer,
+              input.gas - input.brake,
+            ],
+          });
+        if (recording && me.damage) crashedDemo = true;
+        if (watch && !watch.network && me.tick % Math.round(hz / 15) === 0)
           Object.assign(input, modelDrive(watch, me, t, cars));
         else if (auto && !watch) Object.assign(input, pilot(me, t, cars, 1));
-        if (duel && me.tick % Math.round(hz / 15) === 0)
+        if (duel && !duel.network && me.tick % Math.round(hz / 15) === 0)
           controls.set(1, modelDrive(duel, cars[1], t, cars));
         if (sandbox && me.fuel < 1) me.fuel = setup.fuel;
         advance(

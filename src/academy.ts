@@ -62,7 +62,7 @@ const lessons = [
   ],
   [
     "Policy",
-    "The policy maps observations to controls. Try adding steering noise. For the same bend you may get a different command.",
+    "The policy maps observations to controls. In Training, a neural actor uses two hidden layers to steer and choose a signed pedal. Its critic estimates future reward. Try adding steering noise. For the same bend you may get a different command.",
     "noise",
     "What does the policy output?",
     "An action or its distribution",

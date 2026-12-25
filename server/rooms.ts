@@ -1,3 +1,5 @@
+import { DriverWorker } from "./driver";
+import { observe, controls as toControls } from "../sim/neural";
 import { Standings } from "./board";
 import { checkModel, drive, type Model } from "../sim/policy";
 import { randomBytes } from "node:crypto";
@@ -16,6 +18,9 @@ import {
 } from "../sim/physics";
 type Driver = {
   loaded: boolean;
+  worker?: DriverWorker;
+  inferred?: number;
+  pending?: boolean;
   model?: Model;
   replica?: Car;
   key: string;
@@ -76,7 +81,7 @@ function bounded(x: unknown, min: number, max: number) {
   return typeof x === "number" && Number.isFinite(x) ? clamp(x, min, max) : min;
 }
 export function rooms(server: Server) {
-  const ws = new WebSocketServer({ noServer: true, maxPayload: 8192 });
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 240000 });
   const rankings = new Standings();
   const active = new Map<string, Room>();
   server.on("upgrade", (req, socket, head) => {
@@ -109,6 +114,8 @@ export function rooms(server: Server) {
         return;
       }
       try {
+        if (driver && Buffer.byteLength(String(raw)) > 8192)
+          return fail("Control packet too large.");
         const m = JSON.parse(String(raw));
         if (!driver) {
           if (m.cmd === "board") {
@@ -163,9 +170,11 @@ export function rooms(server: Server) {
               model,
               name:
                 (model
-                  ? model.kind === "Imitation"
-                    ? "BC · "
-                    : "PPO · "
+                  ? model.kind === "Hybrid"
+                    ? "BC+PPO · "
+                    : model.kind === "Imitation"
+                      ? "BC · "
+                      : "PPO · "
                   : "") + String(m.name || "Guest").slice(0, 16),
               away: 0,
               loaded: false,
@@ -255,6 +264,7 @@ export function rooms(server: Server) {
     for (const [code, r] of active) {
       const expired = (d: Driver) => !!d.away && now - d.away > 20000;
       if (r.drivers.every(expired) || (r.start && now - r.start > 3600000)) {
+        for (const d of r.drivers) d.worker?.close();
         active.delete(code);
         for (const d of r.drivers) d.socket.close();
         continue;
@@ -275,9 +285,40 @@ export function rooms(server: Server) {
         abs: r.assist !== "Simulator",
       };
       while (r.tick < max) {
+        if (r.tick % 16 === 0) {
+          r.drivers.forEach((d, i) => {
+            const net = d.model?.network;
+            if (!net || d.pending || d.inferred === r.tick || r.cars[i].done)
+              return;
+            d.worker ??= new DriverWorker(net);
+            d.pending = true;
+            const point = r.tick;
+            const x = observe(
+              r.cars[i],
+              r.t,
+              [d.input.steer, d.input.gas - d.input.brake],
+              net.meta.rays,
+            );
+            d.worker
+              .run(x)
+              .then((y) => {
+                d.input = toControls(y);
+              })
+              .catch(() => {
+                d.input = { ...neutral(), brake: 1 };
+                d.replica = undefined;
+                d.worker?.close();
+              })
+              .finally(() => {
+                d.inferred = point;
+                d.pending = false;
+              });
+          });
+          if (r.drivers.some((d) => d.pending)) break;
+        }
         r.drivers.forEach((d, i) => {
           if (d.model && !r.cars[i].done) {
-            if (r.tick % 16 === 0)
+            if (!d.model.network && r.tick % 16 === 0)
               d.input = drive(d.model, r.cars[i], r.t, r.contact ? r.cars : []);
             controls.set(i, d.input);
           }
@@ -293,9 +334,11 @@ export function rooms(server: Server) {
               d.replica,
               d.name,
               d.model
-                ? d.model.kind === "Imitation"
-                  ? "Imitation"
-                  : "PPO"
+                ? d.model.kind === "Hybrid"
+                  ? "BC+PPO"
+                  : d.model.kind === "Imitation"
+                    ? "Imitation"
+                    : "PPO"
                 : "Human",
               r.weather,
               r.assist,
@@ -366,6 +409,8 @@ export function rooms(server: Server) {
     }
   }, 1000 / 60);
   server.on("close", () => {
+    for (const r of active.values())
+      for (const d of r.drivers) d.worker?.close();
     clearInterval(timer);
     ws.close();
   });

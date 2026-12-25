@@ -1,3 +1,5 @@
+This historical report covers the offline lab. See [independent drivers](phase-7-a.md) for the current Python queue and ONNX support.
+
 # Policy training and evaluation
 
 **Demo** Open Academy → Training. Start eight updates and watch the reward plot. Compare another run or continue a checkpoint. Try Mixed curriculum with at least 16 updates to reach generated tracks. Save both files and select them together to re-import. To imitate your own controls, record a manual trial, leave after driving cleanly and return to Training. Episodes should cover a variety of corners. Models trained on just one straight have little steering data.

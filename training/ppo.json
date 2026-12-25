@@ -1,0 +1,1 @@
+{"seed":1,"track":"mixed","steps":2048,"rays":7,"workers":1,"hidden":[64,64],"batch":64,"rollout":256,"epochs":4,"rate":0.00003,"bc_epochs":36,"bc_count":16500,"method":"hybrid","budget":600,"beat":0}

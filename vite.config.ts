@@ -2,6 +2,8 @@
 import type { Server } from "node:http";
 import { rooms } from "./server/rooms";
 export default defineConfig({
+  worker: { format: "es" },
+  server:{watch:{ignored:["**/.venv/**","**/artifacts/**"]}},
   optimizeDeps: {
     include: [
       "three",

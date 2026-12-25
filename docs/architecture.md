@@ -15,7 +15,7 @@
 
 ## Simulation
 
-Create a Circuit from a trusted layout, use grid to create a car and supply normalized steer, gas and brake values to step. The renderer interpolates between fixed updates. The online server steps at 240 Hz, independently of drawing. The gym interface takes one signed pedal and one steering input every eight physics steps at 120 Hz. Driving models infer a correction at 15 Hz on top of a shared baseline. See sim/car.json for the baseline parameters.
+Create a Circuit from a trusted layout, use grid to create a car and supply normalized steer, gas and brake values to step. The renderer interpolates between fixed updates. The online server steps at 240 Hz, independently of drawing. The gym interface takes one signed pedal and one steering input every eight physics steps at 120 Hz. Independent ONNX actors issue both controls at 15 Hz. The legacy offline lab can still apply corrections to a reference driver. See sim/car.json for the baseline parameters.
 
 The game, lessons, editor, model comparisons and workspace are modules of the same repository. Small independent rendering resources are loaded on entry and released on exit. The primary scene reuses materials, batches non-moving objects and instances the crowd. The menu uses precompressed original stills. A dedicated worker owns the compute loop during browser training.
 
@@ -23,18 +23,18 @@ The game, lessons, editor, model comparisons and workspace are modules of the sa
 
 The local HTTP host serves compiled files. The /rooms endpoint upgrades to WebSocket and accepts JSON. Start with create or join. Send a driver name, optional validated model and code for join. Hosts can configure a track index, laps, AI count and pace, weather, contact and aids. Any settings change clears readiness. Send ready to toggle. A host start is accepted only with everyone present and ready. The server broadcasts the clock for a common start. Clients send drive with normalised inputs or request reset. They receive public car snapshots and their own complete state. Rejoining uses a private key within the grace period. A board request with a track index returns category results without joining.
 
-Frames have an 8 KiB payload cap. Inputs are clamped, connection count is capped and high message rates cause disconnection. The server owns lap state, contacts and model execution. The server holds room data in memory only. The verification rules compare a second simulation under ghost settings. Records are informal. They do not prove a person's identity or input device.
+Driver registration permits up to 240,000 bytes for a network. Controls have an 8 KiB cap. Inputs are clamped, connection count is capped and high message rates cause disconnection. The server owns lap state, contacts and model execution. The server holds room data in memory only. The verification rules compare a second simulation under ghost settings. Records are informal. They do not prove a person's identity or input device.
 
 ## Experiments and data boundaries
 
-See the [training report](phase-3.md) for queue endpoints, offline dependencies, checkpoint formats and supported observations. Workers receive numeric settings, never executable student scripts. The assignment parser bounds both length and numeric range. The model loader accepts the project's fixed ONNX graph and matching JSON. A mismatched or oversized input is rejected. A custom track is validated before it becomes a race. A class code simply encodes a lesson and group number. The dashboard processes local files, without connecting to a classroom service.
+See the [training report](phase-3.md) for queue endpoints, offline dependencies, checkpoint formats and supported observations. Workers receive numeric settings, never executable student scripts. The assignment parser bounds both length and numeric range. The actor loader validates a dense ONNX subset and a matching JSON file. The legacy importer checks its exact graph. A mismatched or oversized input is rejected. A custom track is validated before it becomes a race. A class code simply encodes a lesson and group number. The dashboard processes local files, without connecting to a classroom service.
 
 A browser profile can export or clear keys prefixed with apex. Data includes display settings, driver alias, circuit JSON, time-trial ghosts, class progress, weight matrices, notes and manual demonstration samples. The host receives race aliases and controls. No analytics service or persistent account exists. Server records cannot be cleared through a browser profile.
 
 ## Operations
 
 - The host uses PORT with 4173 as its default. It binds loopback unless started with --lan. The development server should stay local.
-- The optional Python queue listens at 127.0.0.1 on port 8787. APEX_CONTAINER=1 changes the container bind. Compose publishes both ports to loopback only. The browser never depends on Python to race.
+- The optional Python queue listens at 127.0.0.1 on port 8787. APEX_CONTAINER=1 changes the container bind. Compose publishes both ports to loopback only. Python is optional for racing. The queue accepts browser requests from the two local app ports on localhost and 127.0.0.1. GET /health reports queue depth. POST /jobs with type neural accepts steps 256, 512, 2048 or 8192, a method of ppo, bc or hybrid, and a mixed or numeric track. Use resume with an existing job id to continue. GET /jobs/{id} returns progress and the final network.
 - npm run train runs the standalone Python service. It keeps up to twenty jobs, processes one at a time, allows three waiting and terminates a worker after 180 seconds. Each request is capped at 64 KB and 200 updates. Poll individual jobs for progress. Cancelling retains the latest completed update.
 - npm run verify runs lint, tests and build. npm run e2e requires the app server and Chrome. CI additionally checks Gymnasium, inference, queue operations and the hardware guard examples.
 - This is a guest application for local use. An internet service would need deployment review, TLS, authentication, abuse controls, resource isolation and backup policy. No cloud project was configured.

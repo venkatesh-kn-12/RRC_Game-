@@ -24,3 +24,5 @@
 - Keep hardware examples disarmed by default with no physical output mapping. The RC model is an educational approximation for bench planning. Hardware integration requires measured calibration and an independent stop.
 
 - Keep progress in a local guest profile with export and deletion. Add a driver guide, quality checks, container configuration and a client loading signal for shared race starts.
+
+- Retain offline experiments and the original import format for existing users. New independent actors use PyTorch, Stable-Baselines3 and the same TypeScript simulation. Evaluate at the Gym rate separately from the live 240 Hz server. Keep trusted checkpoints local and exchange only the bounded ONNX format.

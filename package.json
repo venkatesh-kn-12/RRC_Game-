@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "onnxruntime-web": "^1.22.0",
     "three": "^0.180.0",
     "ws": "^8.23.4"
   },
@@ -20,7 +21,9 @@
     "lan": "npm run build && tsx server/play.ts --lan",
     "lint": "biome lint src sim server tests training extension --diagnostic-level=error",
     "verify": "npm run lint && npm test && npm run build",
-    "train": "python training/service.py"
+    "train": "node training/run.mjs training.service",
+    "train:ppo": "node training/run.mjs training.ppo",
+    "evaluate:ppo": "node training/run.mjs training.evaluate"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

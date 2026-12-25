@@ -1,0 +1,65 @@
+.neuralBox {
+  margin: 1rem 0 1.5rem;
+  padding: 1.35rem 1.5rem;
+  background: linear-gradient(110deg, #171c28, #10131c);
+  border: 1px solid #303646;
+  border-radius: 0.8rem;
+}
+.neuralHead,
+.neuralGrid {
+  display: flex;
+  gap: 1.25rem;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.neuralHead strong {
+  color: #82e4ca;
+  letter-spacing: 0.04em;
+  font: 600 0.92rem monospace;
+}
+.neuralGrid {
+  align-items: start;
+  margin: 1rem 0;
+}
+.neuralGrid > div {
+  flex: 1 1 370px;
+}
+.neuralGrid label {
+  display: inline-grid;
+  gap: 0.5rem;
+  width: 47%;
+  margin: 0 2% 1rem 0;
+  color: #cbd2df;
+  font-size: 0.85rem;
+}
+.neuralGrid table {
+  width: 100%;
+  font: 500 0.83rem monospace;
+  border-collapse: collapse;
+  margin-bottom: 0.85rem;
+}
+.neuralGrid td,
+.neuralGrid th {
+  padding: 0.5rem 0.15rem;
+  border-bottom: 1px solid #ffffff18;
+  text-align: right;
+}
+.neuralGrid :is(th, td):first-child {
+  text-align: left;
+}
+.neuralGrid button {
+  font-size: 0.84rem;
+  margin: 0.3rem 0.2rem 0.2rem 0;
+  padding: 0.75rem;
+}
+.neuralBox summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.neuralBox canvas {
+  width: 100%;
+}
+#nnStatus {
+  color: #8ff0ca;
+}

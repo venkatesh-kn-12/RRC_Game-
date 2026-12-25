@@ -40,7 +40,7 @@ function floor(t: Circuit, scale: number) {
 export function rc(el: HTMLElement) {
   let t = new Circuit(tracks[9]),
     p: RC = { ...profile };
-  const saved = runs();
+  const saved = runs().filter(r=>!r.model.network);
   const knob = (k: keyof RC) => {
     const [lo, hi, step, , label] = parts[k];
     return (

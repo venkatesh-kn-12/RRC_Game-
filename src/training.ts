@@ -1,3 +1,6 @@
+import { neuralPanel } from "./neuralPanel";
+import { validatePair, unpack } from "../sim/graph";
+import { toModel } from "./inference";
 import { $, options, loadParams } from "./academy";
 import { config, download, esc, formatTime, builtins } from "./state";
 import { go, notice } from "./main";
@@ -15,13 +18,13 @@ export function training(el: HTMLElement) {
     current: Run | undefined,
     history = runs(),
     checkpoint: Model | undefined;
-  el.innerHTML = `<div class="eduHero train"><div class="tag"><i class="slashes"></i>Training · local compute</div><h2>Train a driver</h2><p>Learn corrections to the reference driver. Each PPO update samples 256 decisions. Test the result on an unseen circuit.</p></div>
- <div class="labcols"><div class="adjust"><h3>Experiment</h3><label>Target<select id="target"><option>Game / browser</option><option>Real RC car</option></select></label><label>Start circuit<select id="trainTrack">${options(idx)}</select></label><label>Practice<select id="pool"><option>Single circuit</option><option>Mixed curriculum</option></select></label><label>Method<select id="method"><option>PPO</option><option ${demos.length ? "" : "disabled"}>Imitation</option><option ${demos.length ? "" : "disabled"}>Imitation + PPO</option></select></label>
+  el.innerHTML = `<div class="eduHero train"><div class="tag"><i class="slashes"></i>Training · local compute</div><h2>Train a driver</h2><p>Train an independent policy with Python or use the offline browser lab to experiment with corrections to a reference driver.</p></div>
+ <div class="labcols"><div class="adjust"><h3>Offline lab</h3><label>Target<select id="target"><option>Game / browser</option><option>Real RC car</option></select></label><label>Start circuit<select id="trainTrack">${options(idx)}</select></label><label>Practice<select id="pool"><option>Single circuit</option><option>Mixed curriculum</option></select></label><label>Method<select id="method"><option>PPO</option><option ${demos.length ? "" : "disabled"}>Imitation</option><option ${demos.length ? "" : "disabled"}>Imitation + PPO</option></select></label>
  <label>Updates<select id="steps"><option>8</option><option>32</option><option>100</option><option>200</option></select></label><small>Using lesson settings · ${p.rays} rays · rate ${p.rate} · exploration ${Math.max(0.03, p.explore)}</small>
  <button class="primary" id="train">Start training</button><div class="actions"><button id="stop" class="secondary" disabled>Cancel</button><button id="resumeTrain" class="secondary" disabled>Continue</button></div>
  <details><summary>Learn from my driving</summary><p>Select a track, then record a manual time trial. Drive for at least two seconds and finish or leave. We keep clean samples from up to four runs, with small variations during fitting.</p><p>${demos.length} compatible recordings</p><button id="capture" class="secondary">Record trial</button></details></div>
  <div class="work"><div class="row"><h3>Mean reward per decision</h3><span class="data" id="counter">Ready</span></div><canvas id="trainingPlot" width="850" height="275"></canvas><p id="job" role="status">The first run starts from the reference policy. Adjust speed and penalties in Lessons.</p><div id="summaryRun"></div><div id="compare" hidden><h3>Speed · km/h by elapsed time</h3><canvas id="speedPlot" width="850" height="275"></canvas><p id="diagnosis"></p></div><div id="history"></div></div>
- <div class="adjust"><h3>Driver files</h3><p id="name">Select a saved run or train a new driver.</p><label>Notes<input id="notes" maxlength="180" placeholder="What changed?"></label><button class="secondary" id="note">Save note</button><button class="secondary" id="meta">Save metadata</button><button class="secondary" id="onnx">Save ONNX</button><details><summary>Import model</summary><p>Select the matching JSON and ONNX files together. Only ApexLab correction models are supported.</p><input type="file" multiple id="files" accept=".onnx,.json"></details></div></div>`;
+ <div class="adjust"><h3>Driver files</h3><p id="name">Select a saved run or train a new driver.</p><label>Notes<input id="notes" maxlength="180" placeholder="What changed?"></label><button class="secondary" id="note">Save note</button><button class="secondary" id="meta">Save metadata</button><button class="secondary" id="onnx">Save ONNX</button><details><summary>Import model</summary><p>Select the matching JSON and ONNX files together. Choose a v2 actor or a saved offline experiment.</p><input type="file" multiple id="files" accept=".onnx,.json"></details></div></div>`;
   $("#target").onchange = () =>
     $<HTMLButtonElement>('[data-ed="RC Studio"]').click();
   const byId = (s: string) => $<HTMLButtonElement>("#" + s);
@@ -83,7 +86,7 @@ export function training(el: HTMLElement) {
         v.reward.toFixed(1)
       : "Saved checkpoint";
     plot(m.scores, history.find((h) => h !== run)?.model.scores);
-    byId("resumeTrain").disabled = !!active;
+    byId("resumeTrain").disabled = !!active || !!m.network;
     $("#compare").hidden = !v;
     if (v) {
       const track = tracks[v.index];
@@ -156,7 +159,7 @@ export function training(el: HTMLElement) {
     active = undefined;
     byId("train").disabled = false;
     byId("stop").disabled = true;
-    byId("resumeTrain").disabled = !current;
+    byId("resumeTrain").disabled = !current || !!current.model.network;
   }
   function save(run: Run) {
     storeRun(run);
@@ -165,7 +168,7 @@ export function training(el: HTMLElement) {
     show(history[0]);
   }
   function start(cont = false) {
-    if (active) return;
+    if (active || (cont && current?.model.network)) return;
     const model =
       cont && current
         ? structuredClone(current.model)
@@ -245,14 +248,24 @@ export function training(el: HTMLElement) {
     current
       ? download(
           "apex-driver.json",
-          JSON.stringify(metadata(current.model), null, 2),
+          JSON.stringify(
+            current.model.network?.meta ?? metadata(current.model),
+            null,
+            2,
+          ),
         )
       : notice("Choose a run first");
   byId("onnx").onclick = () => {
     if (!current) return notice("Choose a run first");
     const link = document.createElement("a");
     link.download = "apex-driver.onnx";
-    link.href = URL.createObjectURL(new Blob([onnx(current.model)]));
+    link.href = URL.createObjectURL(
+      new Blob([
+        current.model.network
+          ? unpack(current.model.network).slice()
+          : onnx(current.model),
+      ]),
+    );
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   };
@@ -261,10 +274,19 @@ export function training(el: HTMLElement) {
       const files = Array.from(input("files").files || []),
         json = files.find((f) => f.name.endsWith(".json")),
         net = files.find((f) => f.name.endsWith(".onnx"));
-      if (!json || !net || json.size > 64000 || net.size > 4096)
+      if (!json || !net || json.size > 64000 || net.size > 160000)
         throw Error("Choose both small driver files.");
-      const item = JSON.parse(await json.text()),
-        m = checkModel(item.model),
+      const item = JSON.parse(await json.text());
+      if (item.version) {
+        save({
+          model: toModel(
+            await validatePair(new Uint8Array(await net.arrayBuffer()), item),
+          ),
+        });
+        report("Imported and validated independent actor.");
+        return;
+      }
+      const m = checkModel(item.model),
         expected = onnx(m),
         b = new Uint8Array(await net.arrayBuffer());
       if (
@@ -280,10 +302,14 @@ export function training(el: HTMLElement) {
       report((e as Error).message);
     }
   };
+  const closePanel = neuralPanel(el, p, demos.flat(), (m) =>
+    save({ model: m }),
+  );
   plot([]);
   list();
   if (history.length) show(history[0]);
   return () => {
+    closePanel();
     stop();
     if (
       checkpoint &&

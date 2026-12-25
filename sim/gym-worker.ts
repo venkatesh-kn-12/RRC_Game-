@@ -1,49 +1,45 @@
 import { createInterface } from "node:readline";
-import { Circuit, tracks } from "./tracks";
-import { grid } from "./physics";
-import { features, move, reward, standard } from "./learn";
-let t = new Circuit(tracks[0]),
-  c = grid(t),
-  last = 0;
+import { Episode, road } from "./neural";
+import { pilot } from "./physics";
+import { tracks } from "./tracks";
+import { standard } from "./learn";
+let env: Episode;
 for await (const line of createInterface({ input: process.stdin })) {
   try {
-    const { track, action, weather } = JSON.parse(line);
-    if (track !== undefined) {
-      if (!Number.isInteger(track) || !tracks[track])
+    const a = JSON.parse(line);
+    if (a.track !== undefined) {
+      if (!Number.isInteger(a.track) || !(a.track === -1 || tracks[a.track]))
         throw Error("Invalid circuit");
-      t = new Circuit({
-        ...tracks[track],
-        surface: weather === "wet" ? "wet" : "tarmac",
-      });
-      c = grid(t);
-      last = 0;
+      env = new Episode(
+        road(a.track, a.weather === "wet", a.seed),
+        a.rays,
+        a.compound,
+        a.limit,
+        a.beat,
+        { ...standard, ...a.params },
+      );
+      const c = env.c;
+      if (a.offset !== undefined) {
+        c.d = a.offset;
+        Object.assign(c, env.t.at(c.s, c.d));
+        c.yaw += a.yaw || 0;
+      }
+      console.log(
+        JSON.stringify({
+          obs: env.obs(),
+          score: 0,
+          done: false,
+          limit: false,
+          distance: c.s,
+        }),
+      );
+    } else {
+      const e = env!,
+        u = a.pilot ? pilot(e.c, e.t, []) : null;
+      console.log(
+        JSON.stringify(e.next(u ? [u.steer, u.gas - u.brake] : a.action)),
+      );
     }
-    let score = 0;
-    if (action) {
-      if (
-        action.length !== 2 ||
-        !action.every((x: number) => Number.isFinite(x) && Math.abs(x) <= 1)
-      )
-        throw Error("Invalid action");
-      const u = {
-        steer: action[0],
-        gas: Math.max(0, action[1]),
-        brake: Math.max(0, -action[1]),
-      };
-      const s = c.s;
-      move(c, t, u);
-      score = reward(c, t, c.s - s, u, last, standard);
-      last = u.steer;
-    }
-    console.log(
-      JSON.stringify({
-        obs: features(c, t),
-        score,
-        done: !!(c.lap || c.damage),
-        limit: c.tick >= 120 * 240,
-        distance: c.s,
-      }),
-    );
   } catch (e) {
     console.log(JSON.stringify({ error: String(e) }));
   }

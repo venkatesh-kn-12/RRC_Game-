@@ -9,9 +9,16 @@ import {
   parse,
   type Params,
 } from "./learn";
-export type Example = { x: number[]; y: number[] };
+import { unpack, type Network } from "./graph";
+export type Example = {
+  x: number[];
+  y: number[];
+  raw?: number[];
+  track?: number;
+};
 export const version = "apex-residual-1";
 export type Model = {
+  network?: Network;
   version: string;
   kind: "PPO" | "Imitation" | "Hybrid";
   name: string;
@@ -66,6 +73,14 @@ export function checkModel(m: Model) {
     m.train.includes(m.held)
   )
     throw Error("Incompatible driver metadata.");
+  if (m.network) {
+    unpack(m.network);
+    if (
+      m.network.meta.kind !==
+      { Hybrid: "BC+PPO", PPO: "PPO", Imitation: "BC" }[m.kind]
+    )
+      throw Error("Mismatched policy label.");
+  }
   const p = parse(script(m.params));
   for (const w of [...m.actor, m.critic])
     if (

@@ -1,3 +1,4 @@
+import { baseline } from "./inference";
 import { runs } from "./records";
 import type { Model } from "../sim/policy";
 let selectedModel: Model | undefined;
@@ -84,7 +85,7 @@ export function lobby(invitation = "") {
   picker = "";
   popup(
     "Multiplayer",
-    `<section class="brief"><label class="field">Driver name <input maxlength="16" id="driver" value="${esc(config.driver)}"></label><label class="field">Controls<select id="pilotChoice"><option value="-1">Manual</option>${runs()
+    `<section class="brief"><label class="field">Driver name <input maxlength="16" id="driver" value="${esc(config.driver)}"></label><label class="field">Controls<select id="pilotChoice"><option value="-1">Manual</option><option value="-2">BC+PPO · mixed</option><option value="-3">BC+PPO · single</option>${runs()
       .map(
         (r, i) =>
           '<option value="' +
@@ -241,13 +242,22 @@ function roomView() {
     });
   }
 }
-function connect(cmd: string) {
+async function connect(cmd: string) {
   if (socket) {
     socket.onclose = null;
     socket.close();
   }
   if ($("driver")) {
-    selectedModel = runs()[+$("pilotChoice").value]?.model;
+    const seat = +$("pilotChoice").value;
+    try {
+      selectedModel =
+        seat < -1
+          ? await baseline(seat === -2 ? "multi" : "single")
+          : runs()[seat]?.model;
+    } catch (e) {
+      notice(String(e));
+      return;
+    }
     net.model = selectedModel;
     config.driver = $("driver").value.trim() || "Guest Driver";
     save();

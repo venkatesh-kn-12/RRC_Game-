@@ -1,3 +1,5 @@
+This historical report covers the offline lab. See [independent drivers](phase-7-a.md) for the current Python queue and ONNX support.
+
 # Model races and room records
 
 **Demo** Train a model first. Academy → Models offers a one-lap duel with a manual or model seat. For shared play, open Multiplayer and select a saved driver under Controls. Give each friend the same invite. Each browser can select its own model before joining. The server evaluates the submitted actor with the built-in driver. A BC prefix identifies behaviour cloning. PPO also covers a clone fine-tuned with PPO.
