@@ -1,0 +1,240 @@
+.edu {
+  max-width: 1700px;
+  padding: 1.3em var(--pad) 5rem;
+  margin: auto;
+}
+.eduTabs,
+.edu .work .row,
+.edu .data {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.eduTabs {
+  margin-bottom: 1.2em;
+}
+.eduTabs button,
+.edu aside button {
+  padding: 0.76em 1.1em;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: #bcc3d2;
+}
+.eduTabs .selected,
+.edu aside .active,
+.edu button:hover {
+  color: white;
+  background: #262936;
+}
+.eduTabs .selected {
+  background: #d82620;
+}
+.eduHero {
+  padding: 2em 2.1em;
+  border-radius: 12px;
+  border: 1px solid #ffffff2e;
+  background:
+    linear-gradient(94deg, #080a10 0%, #0d1019ed 41%, #14182011 97%),
+    url(/mode1.webp) right 55% / cover;
+  margin-bottom: 1.2em;
+}
+.eduHero h2 {
+  font-size: clamp(1.7rem, 3vw, 3.4rem);
+  margin: 0.23em 0;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+.eduHero p {
+  max-width: 56%;
+  margin: 0;
+  color: #d0d5de;
+}
+.school {
+  display: grid;
+  grid-template-columns: minmax(174px, 0.72fr) minmax(310px, 2.1fr) minmax(
+      220px,
+      1fr
+    );
+  gap: 1rem;
+  align-items: start;
+}
+.edu .work,
+.edu aside,
+.edu .adjust {
+  padding: 1.15rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, #181b24, #101117);
+  min-width: 0;
+}
+.edu aside {
+  padding: 0.7rem;
+}
+.edu aside h3 {
+  margin: 0.55rem;
+}
+.edu aside button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0.77em 0.62em;
+  text-align: left;
+}
+.edu aside .active {
+  box-shadow: inset 3px 0 var(--red);
+}
+.edu aside small,
+.edu output {
+  font-weight: 700;
+  color: #ff6863;
+}
+.edu h3 {
+  font-size: 1rem;
+}
+.edu input,
+.edu select,
+.edu textarea,
+.edu button,
+.classDialog input {
+  max-width: 100%;
+}
+.edu button {
+  white-space: normal;
+}
+.edu .secondary,
+.edu .primary,
+.classDialog button {
+  min-height: 2.65em;
+  height: auto;
+  padding: 0.67em 1em;
+  font-size: 0.89rem;
+}
+.edu p,
+.edu small,
+.classDialog p {
+  line-height: 1.52;
+  color: #bdc3d1;
+}
+.edu .adjust p,
+.edu details p,
+.edu .work p {
+  margin: 0.75rem 0;
+  font-size: 0.9em;
+}
+.edu .adjust select,
+.edu .adjust button,
+.edu .knob,
+.edu input[type="range"],
+.edu textarea {
+  width: 100%;
+}
+.edu canvas {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: #0b1017;
+  margin: 0.83em 0;
+}
+.edu .data {
+  font-size: 0.86rem;
+  color: #8be8d4;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.edu .knob {
+  display: block;
+  margin: 1rem 0;
+}
+.edu .knob span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.89rem;
+  font-weight: 650;
+}
+.edu details {
+  border-top: 1px solid var(--line);
+  padding: 0.88rem 0;
+}
+.edu summary {
+  font-weight: 650;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+.edu textarea {
+  min-height: 220px;
+  resize: vertical;
+  background: #0a0c11;
+  border: 1px solid #555d70;
+  border-radius: 5px;
+  padding: 0.8em;
+  color: #8df2c7;
+  margin: 0.8rem 0;
+  font:
+    14px/1.42 Consolas,
+    monospace;
+}
+.edu #quiz {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.edu #quiz button {
+  margin: 0.8em 0.5em 0 0;
+}
+.edu #effect,
+.edu #answer {
+  color: #9ee6cf;
+}
+.classDialog {
+  max-width: 94vw;
+  width: 490px;
+}
+.classDialog input {
+  width: 100%;
+}
+.classDialog p {
+  margin: 1em 0;
+}
+@media (max-width: 1030px) {
+  .school {
+    grid-template-columns: 1.5fr 1fr;
+  }
+  .edu aside {
+    grid-column: 1/-1;
+    display: flex;
+    overflow: auto;
+  }
+  .edu aside button {
+    flex: none;
+    width: auto;
+  }
+  .edu aside h3 {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .school {
+    grid-template-columns: 1fr;
+  }
+  .eduHero {
+    padding: 1.1rem;
+  }
+  .eduHero p {
+    max-width: none;
+  }
+  .eduTabs {
+    gap: 0.2em;
+  }
+  .eduTabs button {
+    padding: 0.6em;
+    font-size: 0.81rem;
+  }
+  .eduHero p {
+    font-size: 0.9em;
+  }
+  .edu .work,
+  .edu .adjust {
+    padding: 0.82rem;
+  }
+}

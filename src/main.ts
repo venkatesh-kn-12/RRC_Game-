@@ -22,7 +22,7 @@ let mode = 0,
   timer = 0;
 const logo =
   '<button class="brand" data-go="Race" aria-label="ApexLab home"><img src="/mark.svg" alt="">APEX<span>LAB</span></button>';
-const pages = ["Race", "Garage", "Circuits", "Physics Lab"];
+const pages = ["Race", "Garage", "Circuits", "Physics Lab", "Academy"];
 export const btn = (id: string, text: string, css = "secondary") =>
   `<button data-go="${id}" class="${css}">${text}</button>`;
 export const tool = (id: string, name: string, title: string, css = "") =>
@@ -419,6 +419,12 @@ export async function go(action: string) {
   }
   if (page === "Circuits") {
     circuits();
+    return;
+  }
+  if (page === "Academy") {
+    app.innerHTML = header();
+    const { academy } = await import("./academy");
+    if (g === generation) cleanup = await academy();
     return;
   }
   if (page === "editor") {

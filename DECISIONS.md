@@ -14,3 +14,5 @@
 - Keep nine fictional routes and three sizes of banked oval. Editors can share local JSON and deep links. Network races use built-in tracks so everyone gets the same geometry and the server never executes or stores an uploaded layout.
 - The setup selects the starting fuel load by race distance with a minimum reserve. The sandbox tops up at low fuel so extended experiments keep running. The default room life is limited to an hour after launch. All drivers share the host's aid preset in rooms.
 - The in-car minimap and circuit picker project the same centreline back to the source orientation. The road and on-track lap tests sample the same spline. Approximate corner widths, elevations, scenery, sector boundaries and driving lines still need survey data to improve accuracy. An independent model and original art keep the project separate from the reference games.
+
+- The Academy uses a bounded numeric assignment language shared by sliders and the code editor. Classroom assignments and anonymous progress travel as codes and local files.

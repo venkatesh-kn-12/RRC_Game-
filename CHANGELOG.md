@@ -7,3 +7,7 @@
 - Added 26 real-world route approximations, nine original circuits, three banked ovals, map previews and a local circuit editor. Included a separated Suzuka crossover, banked Zandvoort bends and a Monaco tunnel.
 - Added temperature, wear, slip, tyre load, braking, suspension and aerodynamic models, with a shared Python-callable TypeScript core.
 - Added tests for driving behaviour, calibration, repeatability, track traversal, browser controls and multiplayer. Remaining work is listed in the [phase report](docs/phase-1.md).
+
+## Phase 2 · Interactive driving academy
+
+The Academy uses a bounded numeric assignment language shared by sliders and the code editor. Classroom assignments and anonymous progress travel as codes and local files.
