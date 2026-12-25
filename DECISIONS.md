@@ -20,3 +20,5 @@
 - Use one TypeScript residual PPO implementation for browser and Python workers to preserve identical model features and avoid duplicating a training stack. The ONNX graph contains the linear adjustment layer. Metadata identifies the required base driver. Import checks the weights and graph bytes before use.
 
 - Store rankings in memory for server-verified one-lap ghost rooms. Verify with an independent state advanced from the same server inputs. The opt-in extension only supports the project's linear ONNX policy and collaborating pages.
+
+- Keep hardware examples disarmed by default with no physical output mapping. The RC model is an educational approximation for bench planning. Hardware integration requires measured calibration and an independent stop.

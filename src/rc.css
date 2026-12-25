@@ -1,0 +1,52 @@
+#viewer canvas {
+  cursor: grab;
+  background: radial-gradient(ellipse, #374252, #0d1018 75%);
+}
+.edu pre {
+  color: #9be1d1;
+  white-space: pre-wrap;
+  font-size: 0.78rem;
+}
+.edu a {
+  color: #fff;
+}
+.edu .work h3 {
+  margin-top: 0.9em;
+}
+.edu #fit {
+  margin-top: 1rem;
+}
+#sheets {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body:has(#sheets) > *:not(#sheets) {
+    display: none !important;
+  }
+  body:has(#sheets),
+  html:has(#sheets) {
+    margin: 0;
+    background: white;
+    overflow: visible;
+    color: black;
+  }
+  #sheets {
+    display: block;
+    color: black;
+    font: 10px Arial;
+  }
+  #sheets article {
+    break-after: page;
+    width: 190mm;
+  }
+  #sheets article:last-child {
+    break-after: auto;
+  }
+  #sheets svg {
+    display: block;
+  }
+}

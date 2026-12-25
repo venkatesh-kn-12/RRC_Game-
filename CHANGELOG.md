@@ -19,3 +19,7 @@ Use one TypeScript residual PPO implementation for browser and Python workers to
 ## Phase 4 · Model races and room records
 
 Store rankings in memory for server-verified one-lap ghost rooms. Verify with an independent state advanced from the same server inputs. The opt-in extension only supports the project's linear ONNX policy and collaborating pages.
+
+## Phase 5 · RC Studio and bench guidance
+
+Keep hardware examples disarmed by default with no physical output mapping. The RC model is an educational approximation for bench planning. Hardware integration requires measured calibration and an independent stop.

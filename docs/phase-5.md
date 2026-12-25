@@ -1,0 +1,7 @@
+# RC Studio and bench guidance
+
+**Demo** Select Real RC car under Training or open RC Studio. Rotate the chassis, play the exploded view, choose a track and check its lane width. Change sensor errors or steering delay, run the gain search and compare progress on three other seeds. Use Print tiled PDF for a scale plan with a 50 mm check line.
+
+**What works** The bicycle model varies grip and sensor readings, approximates steering lag, speed, voltage sag, bumps, slip and obstacle avoidance, and can apply learned policy corrections. The report compares simulated conditions. Adjusting the gain searches seven values over three seeds. A selected policy is an experimental transfer. This search does not retrain PPO for a specific real vehicle. Sensor types are error presets. The [guide](../hardware/README.md) includes stop checks, part categories and a [short assembly animation](../hardware/assembly.webm). The SCAD export is a parametric deck and mount for prototyping.
+
+**Verification** Chrome exercised the preview, tuning, a 12-sheet PDF print preview and OpenSCAD download. A repeated seed reproduced the same simulation. Python dry-run checks and the compiled C++17 stop and watchdog checks passed. The 3D viewer uses a separate lightweight scene. The assembly recording targets 24 fps. Physical fit, drive electronics, sensor calibration, printed tolerances, measured performance drop and vehicle safety have not been tested.
