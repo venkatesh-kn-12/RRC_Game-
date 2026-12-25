@@ -11,3 +11,7 @@
 ## Phase 2 · Interactive driving academy
 
 The Academy uses a bounded numeric assignment language shared by sliders and the code editor. Classroom assignments and anonymous progress travel as codes and local files.
+
+## Phase 3 · Policy training and evaluation
+
+Use one TypeScript residual PPO implementation for browser and Python workers to preserve identical model features and avoid duplicating a training stack. The ONNX graph contains the linear adjustment layer. Metadata identifies the required base driver. Import checks the weights and graph bytes before use.

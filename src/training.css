@@ -1,0 +1,60 @@
+.eduHero.train {
+  background-image:
+    linear-gradient(90deg, #10121a 0%, #12141be8 38%, #15182214),
+    url(/mode2.webp);
+}
+.labcols {
+  display: grid;
+  grid-template-columns: minmax(215px, 1fr) minmax(320px, 2.2fr) minmax(
+      205px,
+      1fr
+    );
+  gap: 1rem;
+  align-items: start;
+}
+.labcols label {
+  display: block;
+  margin: 1rem 0;
+  font-size: 0.91rem;
+  color: #d5dce5;
+}
+.labcols label input,
+.labcols label select,
+.labcols button {
+  margin-top: 0.54rem;
+}
+.labcols .adjust button {
+  margin-bottom: 0.6rem;
+}
+.labcols .adjust > .primary {
+  margin-top: 1.4rem;
+}
+.edu .run {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 0.93em;
+  padding: 1em;
+  background: #ffffff07;
+  border-radius: 5px;
+  gap: 0.6rem;
+}
+.edu .run:hover {
+  background: #fff1;
+}
+#summaryRun {
+  color: #76e5c1;
+  margin: 1.2rem 0;
+  font-weight: 600;
+}
+@media (max-width: 950px) {
+  .labcols {
+    grid-template-columns: 1fr 1.8fr;
+  }
+}
+@media (max-width: 680px) {
+  .labcols {
+    grid-template-columns: 1fr;
+  }
+}

@@ -144,7 +144,7 @@ export function options(selected: number) {
 export function menu(tab: string) {
   return (
     '<div class="eduTabs">' +
-    ["Lessons"]
+    ["Lessons", "Training"]
       .map(
         (name) =>
           '<button class="' +
@@ -193,7 +193,7 @@ export async function academy() {
   };
 }
 async function more(_name: string) {
-  return lesson;
+  return (await import("./training")).training;
 }
 function lesson(el: HTMLElement) {
   let ix = Number(localStorage.apexLesson) || 0,

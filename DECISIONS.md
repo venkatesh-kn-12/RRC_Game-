@@ -16,3 +16,5 @@
 - The in-car minimap and circuit picker project the same centreline back to the source orientation. The road and on-track lap tests sample the same spline. Approximate corner widths, elevations, scenery, sector boundaries and driving lines still need survey data to improve accuracy. An independent model and original art keep the project separate from the reference games.
 
 - The Academy uses a bounded numeric assignment language shared by sliders and the code editor. Classroom assignments and anonymous progress travel as codes and local files.
+
+- Use one TypeScript residual PPO implementation for browser and Python workers to preserve identical model features and avoid duplicating a training stack. The ONNX graph contains the linear adjustment layer. Metadata identifies the required base driver. Import checks the weights and graph bytes before use.

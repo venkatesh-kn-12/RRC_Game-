@@ -1,5 +1,7 @@
 import { textureBudget } from "./budget";
 import * as T from "three";
+import { session, storeSamples } from "./records";
+import { example, type Example } from "../sim/policy";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { app, stage, btn, go, modal, notice, popup } from "./main";
 import {
@@ -87,7 +89,16 @@ export function start(page: string, mode: number) {
   environment.dispose();
   generator.dispose();
   let raf = 0;
+  const recording = trial && !garage && !sandbox ? session.record : undefined;
+  session.record = undefined;
+  const recorded: Example[] = [];
   const clean = () => {
+    if (recording)
+      notice(
+        storeSamples(recorded)
+          ? "Saved clean samples for imitation"
+          : "Too few clean samples to store",
+      );
     cancelAnimationFrame(raf);
     abort.abort();
     audio.update();
@@ -588,6 +599,16 @@ export function start(page: string, mode: number) {
         });
       if (online) step(me, input, t, setup);
       else {
+        if (
+          recording &&
+          !auto &&
+          me.tick % Math.round(hz / 15) === 0 &&
+          me.u > 4 &&
+          me.damage === 0 &&
+          Math.abs(me.d) < t.data.width * 0.45 &&
+          recorded.length < 2500
+        )
+          recorded.push(example(me, t, input, recording));
         if (auto) Object.assign(input, pilot(me, t, cars, 1));
         if (sandbox && me.fuel < 1) me.fuel = setup.fuel;
         advance(
