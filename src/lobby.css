@@ -1,0 +1,213 @@
+dialog:has(.brief) {
+  width: min(970px, 94vw);
+  padding: 0;
+  max-height: 94dvh;
+  background: #0e1016;
+}
+dialog:has(.brief) > .row {
+  padding: 1.3rem 1.7rem;
+  background:
+    linear-gradient(90deg, #090d14, transparent),
+    url(/mode2.webp) center 57% / cover;
+  border-bottom: 1px solid var(--line);
+}
+.brief {
+  padding: 1.45rem 1.7rem;
+}
+.brief label,
+.brief input {
+  max-width: 100%;
+}
+.brief .tag {
+  font-size: 0.76em;
+}
+.entry,
+.lobbyGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.35rem;
+}
+.lobbyGrid {
+  grid-template-columns: 0.85fr 1.15fr;
+  margin-top: 1.35rem;
+}
+.brief .panel {
+  border-radius: 9px;
+  padding: 1.15rem;
+}
+.entry .panel p {
+  margin: 1rem 0;
+}
+.entry button {
+  width: 100%;
+}
+.entry #code {
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  width: 100%;
+  margin: 0.44em 0;
+}
+.roomCode {
+  font-size: 1.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  font-style: italic;
+}
+.invite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  flex-wrap: wrap;
+}
+.invite .actions {
+  margin: 0;
+}
+.invite button {
+  font-size: 0.94rem;
+  height: 2.7rem;
+}
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+}
+.roster .row {
+  background: #252732aa;
+  border-radius: 4px;
+  border-left: 3px solid var(--paint);
+  padding: 0.64rem 0.7em;
+  font-size: 0.92rem;
+  gap: 0.5em;
+}
+.roster small {
+  font-size: 0.85em;
+}
+.ready {
+  color: #53e6b4;
+}
+.preview {
+  background:
+    radial-gradient(circle, #ffffff22 1px, transparent 1px) 0 0/16px 16px,
+    linear-gradient(165deg, #292d3b, #151720);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.05em;
+  gap: 0.6em;
+  border-radius: 6px;
+}
+.preview > svg {
+  width: 48%;
+  height: 108px;
+  filter: drop-shadow(0 6px 4px #0007);
+}
+.preview h3 {
+  font-size: 1.25em;
+  font-style: italic;
+}
+.preview small {
+  display: block;
+  margin: 0.3em 0;
+}
+.preview button {
+  font-size: 0.88em !important;
+  padding: 0 !important;
+  height: 1.9em !important;
+  color: #ff665f;
+  font-weight: 700;
+}
+.settingsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7em 1.2em;
+  margin-top: 1em;
+}
+.settingsGrid select {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  margin-top: 0.35em;
+}
+.settingsGrid label {
+  font-size: 0.86em;
+  font-weight: 600;
+}
+.picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.68em;
+  margin-top: 1.2em;
+}
+.picker button {
+  height: auto !important;
+  padding: 1em !important;
+  border-radius: 6px;
+  background: #1b1d28;
+  border: 1px solid var(--line);
+  flex-direction: column;
+  font-weight: 600;
+}
+.picker button:hover,
+.picker .selected {
+  border-color: var(--red);
+  background: #261820;
+}
+.picker svg {
+  width: 90%;
+  height: 67px;
+}
+.brief .hint {
+  font-size: 0.84em;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.brief .hint:empty {
+  display: none;
+}
+.invite code {
+  display: block;
+  font-size: 0.85em;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.brief .error {
+  margin: 0;
+}
+.brief .error:not(:empty) {
+  margin-top: 0.65rem;
+}
+@media (max-width: 740px) {
+  .entry,
+  .lobbyGrid {
+    grid-template-columns: 1fr;
+  }
+  .brief {
+    padding: 1.15em;
+  }
+  .picker {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .filter button {
+    font-size: 0.83em;
+    padding: 0.5em 0.67em;
+  }
+  .invite {
+    gap: 0.55em;
+  }
+  .invite .actions {
+    width: 100%;
+  }
+  .lobbyGrid {
+    gap: 0.6em;
+  }
+  .brief .panel {
+    padding: 0.9em;
+  }
+  .settingsGrid {
+    gap: 0.6em;
+  }
+  .picker button {
+    white-space: normal;
+  }
+}

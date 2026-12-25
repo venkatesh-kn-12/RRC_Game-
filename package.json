@@ -1,0 +1,33 @@
+{
+  "dependencies": {
+    "three": "^0.180.0",
+    "ws": "^8.23.4"
+  },
+  "name": "apexlab",
+  "type": "module",
+  "license": "MIT",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "tsc && vite build",
+    "test": "tsx --test tests/*.test.ts",
+    "check": "tsc",
+    "bench": "tsx tests/bench.ts",
+    "e2e": "tsx tests/browser.ts && tsx tests/friends.ts",
+    "play": "tsx server/play.ts",
+    "lan": "npm run build && tsx server/play.ts --lan"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.180.0",
+    "@types/ws": "^8.18.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

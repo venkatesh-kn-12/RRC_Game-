@@ -1,0 +1,306 @@
+import { randomBytes } from "node:crypto";
+import type { Server } from "node:http";
+import { WebSocketServer, WebSocket } from "ws";
+import { Circuit, tracks, clamp } from "../sim/tracks";
+import {
+  advance,
+  assists,
+  defaults,
+  grid,
+  neutral,
+  reset,
+  type Car,
+  type Input,
+} from "../sim/physics";
+type Driver = {
+  key: string;
+  socket: WebSocket;
+  ready: boolean;
+  input: Input;
+  name: string;
+  color: string;
+  away: number;
+  lastReset: number;
+};
+type Room = {
+  code: string;
+  track: number;
+  weather: string;
+  bots: number;
+  laps: number;
+  drivers: Driver[];
+  start: number;
+  t: Circuit;
+  cars: Car[];
+  tick: number;
+  skill: number;
+  contact: boolean;
+  assist: string;
+};
+const send = (s: WebSocket, data: unknown) => {
+  if (s.readyState === 1 && s.bufferedAmount < 150000)
+    s.send(JSON.stringify(data));
+};
+function update(room: Room) {
+  const { code, track, laps, weather, bots, start, skill, contact, assist } =
+    room;
+  room.drivers.forEach((d, id) =>
+    send(d.socket, {
+      code,
+      track,
+      laps,
+      weather,
+      bots,
+      start,
+      skill,
+      contact,
+      assist,
+      key: d.key,
+      id,
+      now: Date.now(),
+      drivers: room.drivers.map((p) => ({
+        ready: p.ready,
+        name: p.name,
+        color: p.color,
+        away: !!p.away,
+      })),
+    }),
+  );
+}
+function bounded(x: unknown, min: number, max: number) {
+  return typeof x === "number" && Number.isFinite(x) ? clamp(x, min, max) : min;
+}
+export function rooms(server: Server) {
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const active = new Map<string, Room>();
+  server.on("upgrade", (req, socket, head) => {
+    if (req.url !== "/rooms") return;
+    if (
+      (req.headers.origin &&
+        !["https://" + req.headers.host, "http://" + req.headers.host].includes(
+          req.headers.origin,
+        )) ||
+      ws.clients.size >= 100
+    ) {
+      socket.destroy();
+      return;
+    }
+    ws.handleUpgrade(req, socket, head, (s) => ws.emit("connection", s, req));
+  });
+  ws.on("connection", (socket) => {
+    let room: Room | undefined,
+      driver: Driver | undefined,
+      stamp = Date.now(),
+      count = 0;
+    const fail = (error: string) => send(socket, { error });
+    socket.on("message", (raw) => {
+      if (Date.now() - stamp > 1000) {
+        count = 0;
+        stamp = Date.now();
+      }
+      if (++count > 70) {
+        socket.close();
+        return;
+      }
+      try {
+        const m = JSON.parse(String(raw));
+        if (!driver) {
+          if (m.cmd === "create") {
+            const code = randomBytes(3).toString("hex").toUpperCase();
+            const track = Math.floor(bounded(m.track, 0, tracks.length - 1)),
+              weather = ["Clear", "Night", "Sunset", "Rain"].includes(m.weather)
+                ? m.weather
+                : "Clear";
+            room = {
+              code,
+              track,
+              contact: m.contact !== false,
+              assist: assists.includes(m.assist) ? m.assist : "Assisted",
+              laps: Math.floor(bounded(m.laps, 1, 12)),
+              bots: Math.floor(bounded(m.bots, 0, 12)),
+              weather,
+              drivers: [],
+              t: new Circuit({
+                ...tracks[track],
+                surface: weather === "Rain" ? "wet" : "tarmac",
+              }),
+              tick: 0,
+              start: 0,
+              cars: [],
+              skill: bounded(m.skill, 0.65, 1.1),
+            };
+            active.set(code, room);
+          } else if (m.cmd === "join") room = active.get(m.code);
+          if (!room) return fail("Room not found.");
+          const old = room.drivers.find((d) => d.key === m.key && d.away);
+          if (old) {
+            driver = old;
+            driver.away = 0;
+            driver.socket = socket;
+          } else {
+            if (room.start || room.drivers.length >= 8)
+              return fail("Race started or grid full.");
+            driver = {
+              socket,
+              key: randomBytes(16).toString("hex"),
+              input: neutral(),
+              color: /^#[a-f0-9]{6}$/i.test(m.color) ? m.color : "#ff3027",
+              name: String(m.name || "Guest").slice(0, 16),
+              away: 0,
+              lastReset: 0,
+              ready: false,
+            };
+            room.drivers.push(driver);
+          }
+          update(room);
+          return;
+        }
+        if (!room) return;
+        if (!room.start) {
+          if (m.cmd === "configure" && driver === room.drivers[0]) {
+            const track = Math.floor(bounded(m.track, 0, tracks.length - 1)),
+              weather = ["Clear", "Sunset", "Rain", "Night"].includes(m.weather)
+                ? m.weather
+                : room.weather;
+            room.track = track;
+            room.weather = weather;
+            room.bots = Math.floor(bounded(m.bots, 0, 12));
+            room.laps = Math.floor(bounded(m.laps, 1, 12));
+            room.skill = bounded(m.skill, 0.65, 1.1);
+            room.contact = m.contact !== false;
+            if (assists.includes(m.assist)) room.assist = m.assist;
+            room.t = new Circuit({
+              ...tracks[track],
+              surface: weather === "Rain" ? "wet" : "tarmac",
+            });
+            room.drivers.forEach((d) => (d.ready = false));
+          }
+          if (m.cmd === "ready") driver.ready = !driver.ready;
+          if (
+            m.cmd === "start" &&
+            driver === room.drivers[0] &&
+            room.drivers.every((d) => d.ready && !d.away)
+          ) {
+            room.start = Date.now() + 5500;
+            room.cars = Array.from(
+              { length: room.drivers.length + room.bots },
+              (_, i) => grid(room!.t, i, defaults, room!.laps),
+            );
+          }
+          update(room);
+        } else if (m.cmd === "drive") {
+          driver.input = {
+            gas: bounded(m.gas, 0, 1),
+            brake: bounded(m.brake, 0, 1),
+            steer: bounded(m.steer, -1, 1),
+          };
+        } else if (m.cmd === "reset" && Date.now() - driver.lastReset > 3000) {
+          driver.lastReset = Date.now();
+          reset(room.cars[room.drivers.indexOf(driver)], room.t);
+        }
+      } catch {
+        fail("Invalid packet.");
+      }
+    });
+    socket.on("close", () => {
+      if (room && driver && driver.socket === socket) {
+        driver.away = Date.now();
+        driver.input = { ...neutral(), brake: 1 };
+        update(room);
+      }
+    });
+  });
+  let frame = 0;
+  const timer = setInterval(() => {
+    const now = Date.now();
+    frame++;
+    for (const [code, r] of active) {
+      const expired = (d: Driver) => !!d.away && now - d.away > 20000;
+      if (r.drivers.every(expired) || (r.start && now - r.start > 3600000)) {
+        active.delete(code);
+        for (const d of r.drivers) d.socket.close();
+        continue;
+      }
+      if (!r.start) {
+        if (r.drivers.some(expired)) {
+          r.drivers = r.drivers.filter((d) => !expired(d));
+          update(r);
+        }
+        continue;
+      }
+      const max = Math.min(r.tick + 24, Math.floor((now - r.start) * 0.24));
+      const controls = new Map(r.drivers.map((d, i) => [i, d.input]));
+      const setup = {
+        ...defaults,
+        assist: r.assist,
+        tc: assists.indexOf(r.assist) < 2,
+        abs: r.assist !== "Simulator",
+      };
+      while (r.tick < max) {
+        advance(r.cars, r.t, setup, controls, r.laps, r.skill, r.contact);
+        r.tick++;
+      }
+      if (frame % 3 === 0) {
+        const cars = r.cars.map(
+          ({
+            x,
+            z,
+            y,
+            yaw,
+            u,
+            v,
+            r,
+            s,
+            d,
+            steer,
+            roll,
+            pitch,
+            lap,
+            cp,
+            tick,
+            laps,
+            done,
+            lapStart,
+            gear,
+            rpm,
+            gas,
+            brake,
+            hit,
+            damage,
+          }) => ({
+            x,
+            z,
+            y,
+            yaw,
+            u,
+            v,
+            r,
+            s,
+            d,
+            steer,
+            roll,
+            pitch,
+            lap,
+            cp,
+            tick,
+            laps,
+            done,
+            lapStart,
+            gear,
+            rpm,
+            gas,
+            brake,
+            hit,
+            damage,
+          }),
+        );
+        r.drivers.forEach((d, i) => send(d.socket, { cars, self: r.cars[i] }));
+      }
+    }
+  }, 1000 / 60);
+  server.on("close", () => {
+    clearInterval(timer);
+    ws.close();
+  });
+  return ws;
+}

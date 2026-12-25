@@ -1,0 +1,519 @@
+import { icon, display, helmet } from "./icons";
+import {
+  config as cfg,
+  modes,
+  teams,
+  save,
+  restore,
+  esc,
+  download,
+} from "./state";
+import { mapData, filters, inGroup, attribution } from "./maps";
+import { tracks } from "../sim/tracks";
+import { assists } from "../sim/physics";
+import { audio } from "./sound";
+export const app = document.querySelector<HTMLElement>("#app")!,
+  modal = document.querySelector("dialog")!,
+  stage = document.querySelector<HTMLElement>("#stage")!;
+let mode = 0,
+  page = "Race",
+  cleanup = () => {},
+  binding = "",
+  timer = 0;
+const logo =
+  '<button class="brand" data-go="Race" aria-label="ApexLab home"><img src="/mark.svg" alt="">APEX<span>LAB</span></button>';
+const pages = ["Race", "Garage", "Circuits", "Physics Lab"];
+export const btn = (id: string, text: string, css = "secondary") =>
+  `<button data-go="${id}" class="${css}">${text}</button>`;
+export const tool = (id: string, name: string, title: string, css = "") =>
+  `<button data-go="${id}" class="${css}" title="${title}" aria-label="${title}">${icon(name)}</button>`;
+export function notice(text: string) {
+  const n = document.getElementById("notice")!;
+  n.textContent = text;
+  clearTimeout(timer);
+  timer = window.setTimeout(() => (n.textContent = ""), 2400);
+}
+function style() {
+  document.body.classList.toggle("still", cfg.lowMotion);
+  document.body.classList.toggle("contrast", cfg.contrast);
+}
+function header() {
+  return `<header>${logo}<nav>${pages.map((p) => btn(p, p, p === page ? "active" : "")).join("")}</nav><div class="tools">${tool("sound", cfg.mute ? "mute" : "sound", cfg.mute ? "Unmute" : "Mute")}${tool("settings", "gear", "Settings")}${btn("profile", helmet + "<span>" + esc(cfg.driver) + "</span>" + icon("down", 15), "driver")}</div></header>`;
+}
+export function popup(title: string, body: string, close = true) {
+  modal.innerHTML = `<div class="row"><h2>${title}</h2>${close ? tool("close", "close", "Close", "square") : ""}</div>${body}`;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+}
+function home() {
+  app.innerHTML = `<div class="scene"></div><div class="shell">${header()}<main><div class="hero"><div class="tag"><i class="slashes"></i>${["Single player", "Solo challenge", "Online race"][mode]}</div>
+ <h1>${display(modes[mode])}</h1>
+ <div class="meta">${btn("Circuits", icon("pin") + esc(tracks[cfg.track].name), "")}<i></i>${btn("setup", icon(mode === 1 ? "watch" : "flag") + (mode === 1 ? "Best lap" : cfg.laps + " Lap" + (cfg.laps === 1 ? "" : "s")), "")}<i></i>${btn("setup", icon(cfg.weather === "Rain" ? "cloud" : cfg.weather === "Night" ? "moon" : "sun") + cfg.weather, "")}</div>
+ <div class="heroBtns">${btn("launch", ["Start Race", "Start Trial", "Enter Lobby"][mode] + icon("arrow", 23), "primary")}${btn("setup", icon("tune") + "Race Setup")}</div></div></main>
+ <section class="modes"><div class="rule"><i class="slashes"></i>Game mode</div><div class="modeRow">
+ ${modes.map((m, i) => `<button data-go="mode${i}" class="mode ${i === mode ? "selected" : ""}" style="--image:url(/mode${i}.webp)" aria-pressed="${i === mode}">${icon(["flag", "watch", "users"][i], 28)}${mode === i ? '<i class="tick">' + icon("check", 16) + "</i>" : ""}<b>${m}</b><span>${["Race against AI drivers", "Beat your best lap", "Race with friends"][i]}</span></button>`).join("")}</div></section>
+ <footer><div class="foothelp"><kbd>←</kbd><kbd>→</kbd><span>Switch mode</span><kbd>Enter</kbd><span>Select</span><kbd>Esc</kbd><span>Back</span></div>${btn("controls", icon("key", 22) + "Controls", "")}</footer></div>`;
+}
+export function field(
+  key: string,
+  name: string,
+  options?: string[] | [number, number, number],
+  hint = "",
+) {
+  const obj = key.startsWith("setup.") ? cfg.setup : cfg,
+    k = key.split(".").at(-1)!,
+    v = (obj as any)[k];
+  const target = 'data-key="' + key + '"';
+  let input =
+    typeof v === "boolean"
+      ? '<input type="checkbox" ' + target + " " + (v ? "checked" : "") + ">"
+      : options && typeof options[0] === "string"
+        ? `<select ${target}>${options.map((o, i) => `<option value="${typeof v === "number" ? i : o}" ${(typeof v === "number" ? i : o) === v ? "selected" : ""}>${esc(String(o))}</option>`).join("")}</select>`
+        : options
+          ? `<input type="range" ${target} min="${options[0]}" max="${options[1]}" step="${options[2]}" value="${v}"><output>${v}</output>`
+          : `<input type="text" ${target} maxlength="16" value="${esc(v)}">`;
+  return `<label class="field"><span>${name}${hint ? "<small>" + hint + "</small>" : ""}</span>${input}</label>`;
+}
+function setup() {
+  popup(
+    "Race Setup",
+    field(
+      "track",
+      "Circuit",
+      tracks.map((t) => t.name),
+    ) +
+      (mode === 1
+        ? ""
+        : field("laps", "Laps", [1, 12, 1]) +
+          field("bots", "AI drivers", [0, mode === 2 ? 12 : 19, 1]) +
+          field("difficulty", "AI pace", ["Easy", "Normal", "Hard"])) +
+      field("weather", "Conditions", ["Clear", "Sunset", "Night", "Rain"]) +
+      field("setup.assist", "Driving aids", assists) +
+      field("camera", "Starting view", ["Chase", "Driver", "Top"]) +
+      field("line", "Racing line") +
+      field("intro", "Pre-race cinematic") +
+      '<div class="actions">' +
+      btn("tune", "Car setup") +
+      btn("close", "Done", "primary") +
+      "</div>",
+  );
+}
+function tuning() {
+  popup(
+    "Car Setup",
+    field(
+      "setup.compound",
+      "Tyres",
+      ["Soft", "Medium", "Hard"],
+      "Soft gives more grip and wears faster.",
+    ) +
+      field(
+        "setup.wing",
+        "Wing angle",
+        [0, 24, 1],
+        "Higher increases cornering grip and drag.",
+      ) +
+      field(
+        "setup.height",
+        "Ride height (m)",
+        [0.035, 0.09, 0.005],
+        "Raise for kerb clearance.",
+      ) +
+      field(
+        "setup.spring",
+        "Springs (N/m)",
+        [90000, 175000, 5000],
+        "Stiffer limits diving under brakes.",
+      ) +
+      field(
+        "setup.brakeBias",
+        "Front bias",
+        [0.48, 0.68, 0.01],
+        "Move forward for stable braking.",
+      ) +
+      field(
+        "setup.differential",
+        "Differential",
+        ["Open", "Limited"],
+        "Limited reduces wheel speed differences.",
+      ) +
+      field("setup.abs", "Anti-lock brakes") +
+      field("setup.tc", "Traction control") +
+      cfg.setup.gears
+        .map(
+          (v, i) =>
+            `<label class="field"><span>Gear ${i + 1} ratio</span><input type="range" data-ratio="${i}" min="3" max="15" step=".05" value="${v}"><output>${v}</output></label>`,
+        )
+        .join("") +
+      '<small>Shorter gears use higher ratios for quicker acceleration.</small><div class="actions">' +
+      btn("setup", "Race setup") +
+      btn("close", "Done", "primary") +
+      "</div>",
+  );
+}
+function settings() {
+  popup(
+    "Settings",
+    field("volume", "Volume", [0, 100, 1]) +
+      field("quality", "Graphics", ["Low", "Medium", "High"]) +
+      field("auto", "Auto quality") +
+      field("lowMotion", "Reduced motion") +
+      field("stable", "Stable horizon") +
+      field("contrast", "Colour-safe sectors") +
+      field("captions", "Sound captions") +
+      field("height", "Top view height", [20, 85, 1]) +
+      field("eye", "Eye height (cm)", [-6, 12, 1]) +
+      field("fov", "Horizontal FOV", [35, 120, 1]) +
+      '<div class="actions">' +
+      btn("fov", "Calibrate FOV") +
+      btn("controls", "Controls") +
+      btn("close", "Done", "primary") +
+      "</div>",
+  );
+}
+function controls() {
+  popup(
+    "Controls",
+    "<p>Arrow keys also work. Use a gamepad’s left stick, triggers, Y for the camera, X to reset and Start to pause.</p>" +
+      Object.entries(cfg.keys)
+        .map(
+          ([k, v], i) =>
+            '<div class="field">' +
+            [
+              "Accelerate",
+              "Brake",
+              "Steer left",
+              "Steer right",
+              "Camera",
+              "Reset on track",
+              "Pause",
+              "Physics lab",
+              "Performance",
+              "Visor tear-off",
+            ][i] +
+            btn(
+              "key-" + k,
+              binding === k
+                ? "Press a key"
+                : v.replace(/^Key/, "").replace("Escape", "Esc"),
+            ) +
+            "</div>",
+        )
+        .join("") +
+      '<div class="actions">' +
+      btn("close", "Done", "primary") +
+      "</div>",
+  );
+}
+function circuits(group = "Real") {
+  const buttons = Object.entries(filters)
+    .map(([key, label]) => {
+      const count = tracks.filter((_, i) => inGroup(i, key)).length;
+      return count
+        ? '<button data-filter="' +
+            key +
+            '" aria-pressed="' +
+            (key === group) +
+            '" class="' +
+            (key === group ? "selected" : "") +
+            '">' +
+            label +
+            " <span>" +
+            count +
+            "</span></button>"
+        : "";
+    })
+    .join("");
+  const cards = tracks
+    .map((data, i) => {
+      if (!inGroup(i, group)) return "";
+      const { svg, length } = mapData(i);
+      const detail = data.venue
+        ? data.venue.turns + " turns"
+        : data.type === "Oval"
+          ? "Banked"
+          : data.type === "World"
+            ? "Original"
+            : data.type;
+      return (
+        '<button data-go="track' +
+        i +
+        '" class="circuit ' +
+        (cfg.track === i ? "selected" : "") +
+        '">' +
+        svg +
+        "<h3>" +
+        esc(data.name) +
+        "</h3><small>" +
+        length.toFixed(3) +
+        " km · " +
+        detail +
+        "</small></button>"
+      );
+    })
+    .join("");
+  app.innerHTML =
+    header() +
+    '<section class="page catalog"><div class="row"><h2>Circuits</h2>' +
+    btn("editor", "Circuit Editor") +
+    '</div><div class="filter">' +
+    buttons +
+    '</div><div class="circuits">' +
+    cards +
+    "</div>" +
+    (group === "Real" ? attribution : "") +
+    "</section>";
+  app
+    .querySelectorAll<HTMLButtonElement>("[data-filter]")
+    .forEach((el) => (el.onclick = () => circuits(el.dataset.filter!)));
+}
+function garage() {
+  app.innerHTML =
+    header() +
+    '<section class="page" style="pointer-events:none"><div class="garage panel" style="pointer-events:auto"><div class="row"><h2>Garage</h2>' +
+    btn("tune", "Setup") +
+    "</div><p>Select a team and livery.</p>" +
+    teams
+      .map(([name, c, b], i) =>
+        btn(
+          "team" + i,
+          '<i class="swatch" style="background:linear-gradient(120deg,' +
+            c +
+            " 70%," +
+            b +
+            ' 70%)"></i>' +
+            name +
+            (i === cfg.team ? icon("check", 17) : ""),
+          "choice " + (i === cfg.team ? "selected" : ""),
+        ),
+      )
+      .join("") +
+    `<label class="field">Body paint<input type="color" id="paint" value="${cfg.color || teams[cfg.team][1]}"></label><div class="actions">${btn("Race", "Use car", "primary")}</div></div><div class="garageHelp">Drag to rotate · Scroll to zoom</div></section>`;
+}
+let generation = 0;
+export async function go(action: string) {
+  if (!action) return;
+  if (action === "close") {
+    modal.close();
+    binding = "";
+    if (page === "Race") home();
+    else if (page === "Garage") garage();
+    else if (page === "Circuits") circuits();
+    return;
+  }
+  if (action === "sound") {
+    cfg.mute = !cfg.mute;
+    save();
+    audio.volume();
+    document.querySelector("[data-go=sound]")!.outerHTML = tool(
+      "sound",
+      cfg.mute ? "mute" : "sound",
+      cfg.mute ? "Unmute" : "Mute",
+    );
+    return;
+  }
+  if (action === "settings") return settings();
+  if (action === "profile")
+    return popup(
+      "Driver profile",
+      field("driver", "Display name") +
+        '<p>Your settings, custom circuits and ghosts are stored in this browser.</p><div class="actions">' +
+        btn("export", "Export data") +
+        btn("erase", "Clear data") +
+        btn("close", "Done", "primary") +
+        "</div>",
+    );
+  if (action === "erase")
+    return popup(
+      "Clear local data?",
+      '<p>All ApexLab settings, ghosts and custom circuits on this browser will be deleted.</p><div class="actions">' +
+        btn("close", "Cancel") +
+        btn("eraseYes", "Delete", "primary") +
+        "</div>",
+    );
+  if (action === "eraseYes") {
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith("apex")) localStorage.removeItem(k);
+    restore();
+    location.reload();
+    return;
+  }
+  if (action === "export")
+    return download(
+      "apexlab.json",
+      JSON.stringify(
+        Object.fromEntries(
+          Object.keys(localStorage)
+            .filter((k) => k.startsWith("apex"))
+            .map((k) => [k, localStorage[k]]),
+        ),
+      ),
+    );
+  if (action === "controls") return controls();
+  if (action.startsWith("key-")) {
+    binding = action.slice(4);
+    controls();
+    return;
+  }
+  if (action === "fov")
+    return popup(
+      "Calibrate FOV",
+      '<label class="field">Screen width (cm)<input id="width" type="number" min="1" value="60"></label><label class="field">Viewing distance (cm)<input id="distance" type="number" min="1" value="50"></label><div class="actions">' +
+        btn("calculate", "Apply", "primary") +
+        "</div>",
+    );
+  if (action === "calculate") {
+    cfg.fov =
+      Math.round(
+        Math.max(
+          35,
+          Math.min(
+            120,
+            114.59 *
+              Math.atan(
+                Number(modal.querySelector<HTMLInputElement>("#width")!.value) /
+                  2 /
+                  +modal.querySelector<HTMLInputElement>("#distance")!.value,
+              ),
+          ),
+        ),
+      ) || 100;
+    save();
+    settings();
+    return;
+  }
+  if (action === "setup") return setup();
+  if (action === "tune") return tuning();
+  if (action.startsWith("team")) {
+    cfg.team = Number(action.slice(4));
+    cfg.color = "";
+    save();
+    garage();
+    return;
+  }
+  if (action.startsWith("track")) {
+    cfg.track = +action.slice(5);
+    save();
+    action = "Race";
+  }
+  if (action.startsWith("mode")) {
+    mode = +action.slice(4);
+    home();
+    return;
+  }
+  if (action === "launch" && mode === 2) {
+    const { lobby } = await import("./lobby");
+    lobby();
+    return;
+  }
+  if (![...pages, "launch", "editor", "online"].includes(action)) return;
+  const g = ++generation;
+  modal.close();
+  cleanup();
+  cleanup = () => {};
+  stage.replaceChildren();
+  page = action;
+  if (page === "Race") {
+    home();
+    return;
+  }
+  if (page === "Circuits") {
+    circuits();
+    return;
+  }
+  if (page === "editor") {
+    const { editor } = await import("./editor");
+    app.innerHTML = header();
+    editor();
+    return;
+  }
+  app.innerHTML =
+    '<div class="loading">' +
+    logo +
+    '<span class="tiny">Preparing ' +
+    (page === "Garage" ? "garage" : esc(tracks[cfg.track].name)) +
+    "</span></div>";
+  try {
+    const { start } = await import("./race");
+    if (g !== generation) return;
+    if (page === "Garage") garage();
+    cleanup = start(page, mode);
+  } catch (e) {
+    console.error(e);
+    go("Race");
+    notice("Unable to load 3D. Check WebGL 2 support.");
+  }
+}
+document.addEventListener("input", (e) => {
+  const el = e.target as HTMLInputElement;
+  const key = el.dataset.key;
+  if (el.id === "paint") cfg.color = el.value;
+  else if (el.dataset.ratio) cfg.setup.gears[+el.dataset.ratio] = +el.value;
+  else if (key) {
+    const obj: any = key.startsWith("setup.") ? cfg.setup : cfg,
+      k = key.split(".").at(-1)!;
+    obj[k] =
+      el.type === "checkbox"
+        ? el.checked
+        : typeof obj[k] === "number"
+          ? +el.value
+          : el.value;
+    if (k === "assist") {
+      cfg.setup.tc = assists.indexOf(el.value) < 2;
+      cfg.setup.abs = el.value !== "Simulator";
+    }
+  } else return;
+  if (el.type === "range") el.nextElementSibling!.textContent = el.value;
+  style();
+  save();
+  audio.volume();
+});
+document.addEventListener("click", (e) => {
+  audio.unlock();
+  const id = (e.target as HTMLElement).closest<HTMLElement>("[data-go]")
+    ?.dataset.go;
+  if (id) {
+    audio.click();
+    go(id);
+  }
+});
+modal.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  if (modal.querySelector("[data-go=close]")) go("close");
+});
+document.addEventListener("keydown", (e) => {
+  if (binding) {
+    e.preventDefault();
+    const key = binding as keyof typeof cfg.keys;
+    const old = (Object.keys(cfg.keys) as (keyof typeof cfg.keys)[]).find(
+      (k) => cfg.keys[k] === e.code,
+    );
+    if (old) cfg.keys[old] = cfg.keys[key];
+    cfg.keys[key] = e.code;
+    save();
+    binding = "";
+    controls();
+    return;
+  }
+  if (modal.open || e.repeat) return;
+  if (!["Race", "Garage", "Circuits", "editor"].includes(page)) return;
+  if (e.key === "Escape") go("Race");
+  if (page !== "Race") return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    go("mode" + ((mode + (e.key === "ArrowLeft" ? 2 : 1)) % 3));
+  }
+  if (e.key === "Enter" && document.activeElement === document.body) {
+    audio.unlock();
+    go("launch");
+  }
+});
+style();
+home();
+const invite = new URLSearchParams(location.search).get("room");
+if (invite && /^[A-F0-9]{6}$/i.test(invite)) {
+  mode = 2;
+  home();
+  history.replaceState(null, "", location.pathname);
+  import("./lobby").then(({ lobby }) => lobby(invite));
+}

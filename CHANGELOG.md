@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 · Standalone racing milestone
+
+- Added a race menu, garage, six teams, three driving views, an in-engine intro, start lights, timing tower, tyres, replay and podium.
+- Added Quick Race, Time Trial, a local Physics Lab and server-authoritative invite rooms.
+- Added 26 real-world route approximations, nine original circuits, three banked ovals, map previews and a local circuit editor. Included a separated Suzuka crossover, banked Zandvoort bends and a Monaco tunnel.
+- Added temperature, wear, slip, tyre load, braking, suspension and aerodynamic models, with a shared Python-callable TypeScript core.
+- Added tests for driving behaviour, calibration, repeatability, track traversal, browser controls and multiplayer. Remaining work is listed in the [phase report](docs/phase-1.md).

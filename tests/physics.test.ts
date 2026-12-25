@@ -1,0 +1,187 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { Circuit, tracks, validate, layout, type Point } from "../sim/tracks";
+import {
+  grid,
+  step,
+  neutral,
+  advance,
+  vertical,
+  pilot,
+  botSetup,
+  reset,
+  defaults,
+  collide,
+} from "../sim/physics";
+import { calibration } from "./calibrate";
+test("all circuits validate and a bot can complete them at both rates", () => {
+  for (const data of tracks) {
+    const t = data.venue ? new Circuit(data) : validate(data);
+    if (data.venue) assert.equal(t.length, data.venue.metres);
+    const laps = [120, 240].map((hz) => {
+      const c = grid(t),
+        cfg = { ...botSetup, hz };
+      let maxOffset = 0;
+      for (let i = 0; !c.lap && i < 210 * hz; i++) {
+        step(c, pilot(c, t, []), t, cfg);
+        maxOffset = Math.max(maxOffset, Math.abs(c.d));
+      }
+      assert.equal(c.lap, 1);
+      assert.equal(c.splits.length, 3);
+      assert.ok(maxOffset < Math.min(5, data.width / 2), data.name);
+      return c.laps[0];
+    });
+    assert.ok(Math.abs(laps[1] - laps[0]) < 0.1);
+  }
+});
+test("reject invalid layout and crossings", () => {
+  for (const change of [
+    { name: "<a>" },
+    { start: -1 },
+    { checkpoints: [0.8, 0.4] },
+    { width: 0 },
+    {
+      points: [
+        [0, 0],
+        [200, 200],
+        [0, 200],
+        [200, 0],
+        [0, -100],
+      ],
+    },
+  ])
+    assert.throws(() =>
+      validate({ ...tracks[0], ...change } as (typeof tracks)[number]),
+    );
+});
+const run = () => {
+  const t = new Circuit(tracks[0]),
+    c = grid(t);
+  for (let i = 0; i < 580; i++)
+    step(
+      c,
+      i < 480 ? { ...neutral(), gas: 1 } : { steer: 0.3, gas: 0.6, brake: 0 },
+      t,
+    );
+  return c;
+};
+test("repeatable state digest and identical Python worker", () => {
+  const hash = (a: unknown) =>
+    createHash("sha256").update(JSON.stringify(a)).digest("hex");
+  const state = run();
+  assert.equal(hash(state), hash(run()));
+  const fromPython = JSON.parse(
+    execFileSync("python", ["sim/apex.py"], { encoding: "utf8" }),
+  );
+  assert.deepEqual(fromPython, state);
+});
+test("free-fall specific energy", () => {
+  let y = 40,
+    v = 1;
+  for (let i = 0; i < 360; i++) [y, v] = vertical(y, v, 0, 800, 1 / 240);
+  assert.ok(Math.abs((v * v) / 2 + 9.81 * y - (0.5 + 40 * 9.81)) < 1e-8);
+});
+test("terminal equilibrium, acceleration, braking and lateral ranges", () => {
+  const { hundred, max, terminal, peak, stop, lateral } = calibration();
+  assert.ok(
+    hundred > 2 &&
+      hundred < 3.5 &&
+      max > 275 &&
+      max < 360 &&
+      Math.abs(terminal) < 0.01,
+  );
+  assert.ok(
+    peak > 3 &&
+      peak < 5 &&
+      stop > 75 &&
+      stop < 125 &&
+      lateral > 2.5 &&
+      lateral < 4.5,
+  );
+});
+test("left and right steering symmetry on a flat straight", () => {
+  const t = new Circuit(
+    layout("Test", "Test", [
+      [0, 0],
+      [300, 0],
+      [500, 0],
+      [500, 600],
+      [-400, 600],
+      [-300, 0],
+    ]),
+  );
+  const results = [-1, 1].map((steer) => {
+    const c = grid(t);
+    c.s = 20;
+    reset(c, t);
+    c.u = 26;
+    for (let i = 0; i < 90; i++)
+      step(c, { ...neutral(), steer: steer * 0.2 }, t, {
+        ...defaults,
+        assist: "Simulator",
+      });
+    return c;
+  });
+  const [a, b] = results;
+  assert.ok(Math.abs(a.z + b.z) < 1e-6 && Math.abs(a.yaw + b.yaw) < 1e-6);
+});
+test("steady circle, lateral acceleration follows v²/R", () => {
+  const t = new Circuit(
+    layout(
+      "Ring",
+      "Test",
+      Array.from(
+        { length: 32 },
+        (_, i) =>
+          [
+            140 * Math.cos((i * Math.PI) / 16),
+            140 * Math.sin((i * Math.PI) / 16),
+          ] as Point,
+      ),
+    ),
+  );
+  const c = grid(t);
+  c.u = 29;
+  for (let i = 0; i < 1500; i++) step(c, pilot(c, t, [], 0.8), t, botSetup);
+  assert.ok(Math.abs(c.d) < 3 && Math.abs(c.az - (c.u * c.u) / 140) < 1);
+});
+test("contact resolves, damages car, reset restores steering", () => {
+  const t = new Circuit(tracks[0]),
+    a = grid(t),
+    b = grid(t);
+  b.x += 4;
+  a.u = 15;
+  collide(a, b);
+  assert.ok(b.u > 0 && a.u < 15 && b.damage > 0);
+  reset(b, t);
+  assert.equal(b.damage, 0);
+});
+test("twenty car launch performance", () => {
+  const t = new Circuit(tracks[0]),
+    cars = Array.from({ length: 20 }, (_, i) => grid(t, i)),
+    now = performance.now();
+  for (let i = 0; i < 2400; i++) advance(cars, t, botSetup, new Map(), 1, 0.95);
+  const elapsed = (performance.now() - now) / 48000;
+  console.log("20-car ms per car per step", elapsed);
+  assert.ok(elapsed < 1 && cars.every((c) => c.s > 280 && Math.abs(c.d) < 6));
+});
+
+test("Suzuka separates its bridge and underpass and keeps a smooth approach", () => {
+  const t = new Circuit(tracks.find((d) => d.name === "Suzuka")!);
+  const a = t.at(2320),
+    b = t.at(4691);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 5);
+  assert.ok(t.elevation(4691) - t.elevation(2320) > 8);
+  assert.ok(Math.abs(b.k) < 0.008);
+});
+test("long events receive enough fuel and venue metadata cannot be injected", () => {
+  const spa = tracks.find((d) => d.name === "Spa")!;
+  const t = new Circuit(spa);
+  assert.ok(grid(t, 0, defaults, 12).fuel > 60);
+  assert.equal(
+    validate({ ...tracks[0], venue: spa.venue }).data.venue,
+    undefined,
+  );
+});
