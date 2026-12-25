@@ -2,8 +2,11 @@
 import type { Server } from "node:http";
 import { rooms } from "./server/rooms";
 export default defineConfig({
+  build: {
+    rollupOptions: { input: ["index.html", "adapter.html", "mock.html"] },
+  },
   worker: { format: "es" },
-  server:{watch:{ignored:["**/.venv/**","**/artifacts/**"]}},
+  server: { watch: { ignored: ["**/.venv/**", "**/artifacts/**"] } },
   optimizeDeps: {
     include: [
       "three",

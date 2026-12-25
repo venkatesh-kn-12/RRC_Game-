@@ -1,8 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "ApexLab policy adapter",
-  "version": "0.1.0",
-  "description": "Run a local ApexLab correction policy on a cooperating page you have permission to automate.",
+  "name": "ApexLab · Local driver",
+  "version": "0.2.0",
+  "description": "Run a local neural actor on a cooperating game with permission from its owner and every player.",
   "permissions": ["activeTab", "scripting"],
-  "action": { "default_popup": "panel.html" }
+  "action": { "default_title": "Choose a driver for this tab" },
+  "background": { "service_worker": "background.js" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'; worker-src 'self'"
+  }
 }

@@ -1,39 +1,103 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><title>ApexLab</title
-  ><style>
-    body {
-      background: #12131a;
-      color: white;
-      font: 14px/1.5 Arial,sans-serif;
-      width: 320px;
-      padding: 15px;
-    }
-    button {
-      padding: 10px;
-      background: #e52d28;
-      color: white;
-      border: 0;
-      border-radius: 5px;
-    }
-    p {
-      color: #c4c8d7;
-    }
-  </style>
-  <h2>ApexLab • Adapter</h2>
-  <p>
-    Bots can break game rules. Only use on a cooperating game with permission
-    from the game owner and other players. This adapter depends on the host
-    supplying the reference driver and observations.
-  </p>
-  <input type="file" id="files" multiple accept=".onnx,.json" />
-  <p>
+  <head>
+    <meta charset="utf-8" />
+    <title>ApexLab · Local driver</title>
+    <style>
+      body {
+        background: #10121a;
+        color: white;
+        font: 15px/1.56 system-ui;
+        margin: 23px;
+      }
+      h1 {
+        font-size: 27px;
+        letter-spacing: -1px;
+      }
+      strong {
+        color: #80ecd2;
+        word-break: break-all;
+      }
+      p {
+        color: #d1d4e1;
+      }
+      button,
+      input {
+        font: inherit;
+        border-radius: 7px;
+      }
+      button {
+        background: #e13032;
+        color: white;
+        border: 0;
+        padding: 10px 16px;
+      }
+      button:disabled {
+        opacity: 0.48;
+      }
+      #stop {
+        background: #373b48;
+      }
+      input[type="number"] {
+        width: 70px;
+      }
+      dialog {
+        background: #20232d;
+        color: white;
+        max-width: 76%;
+        border: 1px solid #767d93;
+        border-radius: 14px;
+      }
+      dialog::backdrop {
+        background: #080914d9;
+      }
+      #status {
+        color: #ffce87;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>ApexLab · Local driver</h1>
+    <strong id="site"></strong>
+    <p>
+      Bots can break game rules. Only run this with permission from the game
+      owner and all other players. This tab must provide the ApexLab adapter.
+    </p>
     <label
-      ><input type="checkbox" id="ok" /> I have the required permission</label
-    >
-  </p>
-  <button type="button" id="start">Run for 60 seconds</button>
-  <button type="button" id="stop">Stop</button>
-  <p id="status" role="status"></p>
-  <script src="panel.js"></script>
+      >Model and metadata<br /><input
+        type="file"
+        id="files"
+        multiple
+        accept=".onnx,.json"
+    /></label>
+    <p>
+      <label
+        >Time limit
+        <input type="number" id="seconds" value="60" min="1" max="180" />
+        seconds</label
+      >
+    </p>
+    <p>
+      <label
+        ><input type="checkbox" id="ok" /> I have permission from everyone
+        involved.</label
+      >
+    </p>
+    <button type="button" id="start">Review</button>
+    <button type="button" id="stop" disabled>Stop</button>
+    <p id="status" role="status">
+      Keep this window open. Press Escape in either window to stop.
+    </p>
+    <dialog id="review">
+      <h2>Start automated input?</h2>
+      <strong id="target"></strong>
+      <p>
+        Allow the model to read game observations and send keys and controls to
+        this tab for <b id="duration"></b> seconds?
+      </p>
+      <button type="button" id="confirm">Start driver</button>
+      <button type="button" id="cancel">Cancel</button>
+    </dialog>
+    <script type="module" src="panel.js"></script>
+  </body>
 </html>

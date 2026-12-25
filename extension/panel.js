@@ -1,98 +1,97 @@
+import { validatePair } from "../sim/graph";
 const el = (id) => document.getElementById(id);
-function attach(weights) {
-  if (globalThis.apexDispose) globalThis.apexDispose();
-  if (!weights) return;
-  const listen = (e) => {
-    if (
-      e.source !== window ||
-      e.origin !== location.origin ||
-      e.data?.type !== "apex-observation"
-    )
-      return;
-    const x = e.data.observation;
-    if (
-      !Array.isArray(x) ||
-      x.length !== weights.length / 2 ||
-      !x.every((v) => Number.isFinite(v) && Math.abs(v) < 20)
-    )
-      return;
-    const output = [0, 1].map((j) =>
-      Math.max(
-        -1,
-        Math.min(
-          1,
-          x.reduce((s, v, i) => s + v * weights[2 * i + j], 0),
-        ),
-      ),
-    );
-    window.postMessage(
-      {
-        type: "apex-action",
-        steerDelta: output[0] * 0.16,
-        pedalDelta: output[1] * 0.24,
-      },
-      location.origin,
-    );
-  };
-  const timer = setTimeout(() => globalThis.apexDispose(), 60000);
-  globalThis.apexDispose = () => {
-    clearTimeout(timer);
-    window.removeEventListener("message", listen);
-  };
-  window.addEventListener("message", listen);
+const params = new URLSearchParams(location.search),
+  tabId = Number(params.get("source")),
+  site = params.get("site");
+el("site").textContent = el("target").textContent = site;
+let network,
+  worker,
+  port,
+  timer,
+  seconds,
+  sequence = 0;
+function report(text) {
+  el("status").textContent = text;
 }
-async function run(weights) {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: attach,
-    args: [weights],
-  });
-  el("status").textContent = weights
-    ? "Listening for a cooperating page for 60 seconds."
-    : "Stopped on this tab.";
+function stop(why = "Stopped") {
+  sequence++;
+  clearTimeout(timer);
+  worker?.terminate();
+  worker = undefined;
+  const active = port;
+  port = undefined;
+  active?.disconnect();
+  el("start").disabled = false;
+  el("stop").disabled = true;
+  report(why);
 }
-el("stop").onclick = () =>
-  run(null).catch((e) => (el("status").textContent = e.message));
 el("start").onclick = async () => {
   try {
-    const files = Array.from(el("files").files);
-    if (
-      !el("ok").checked ||
-      files.length !== 2 ||
-      files.some((f) => f.size > 64000)
-    )
-      throw Error("Confirm permission and load one ONNX and one JSON file.");
-    const graph = new Uint8Array(
-      await files.find((f) => f.name.endsWith(".onnx")).arrayBuffer(),
+    if (!el("ok").checked) throw Error("Confirm you have permission first.");
+    const files = Array.from(el("files").files),
+      json = files.find((f) => f.name.endsWith(".json")),
+      onnx = files.find((f) => f.name.endsWith(".onnx"));
+    if (!json || json.size > 64000 || !onnx || onnx.size > 160000)
+      throw Error("Select a small ONNX file and matching JSON.");
+    seconds = Number(el("seconds").value);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 180)
+      throw Error("Choose 1 to 180 seconds.");
+    network = await validatePair(
+      new Uint8Array(await onnx.arrayBuffer()),
+      JSON.parse(await json.text()),
     );
-    const meta = JSON.parse(
-      await files.find((f) => f.name.endsWith(".json")).text(),
-    );
-    const m = meta.model;
-    if (
-      meta.physics !== "apexlab-0.1" ||
-      m.version !== "apex-residual-1" ||
-      m.actor.length !== 2 ||
-      m.actor[0].length !== m.params.rays + 11 ||
-      m.actor[0].length > 26
-    )
-      throw Error("Unsupported model.");
-    const a = m.actor[0].flatMap((v, i) => [v, m.actor[1][i]]);
-    if (!a.every((v) => Number.isFinite(v) && Math.abs(v) <= 100))
-      throw Error("Invalid weight.");
-    const view = new DataView(graph.buffer);
-    let found = -1;
-    for (let i = 0; i <= graph.length - 4 * a.length; i++)
-      if (
-        a.every((v, j) => view.getFloat32(i + j * 4, true) === Math.fround(v))
-      ) {
-        found = i;
-        break;
-      }
-    if (found < 0) throw Error("ONNX weights do not match.");
-    await run(a.map((_, i) => view.getFloat32(found + i * 4, true)));
+    el("duration").textContent = String(seconds);
+    el("review").showModal();
   } catch (e) {
-    el("status").textContent = e.message;
+    report(String(e));
   }
 };
+el("cancel").onclick = () => el("review").close();
+el("confirm").onclick = async () => {
+  el("review").close();
+  el("start").disabled = true;
+  el("stop").disabled = false;
+  const id = ++sequence;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.url || new URL(tab.url).origin !== site)
+      throw Error("The active site changed. Open the extension again.");
+    report("Loading the local actor…");
+    worker = new Worker(chrome.runtime.getURL("driver.js"), { type: "module" });
+    worker.onerror = (e) => stop(e.message || "Worker failed");
+    worker.onmessage = async (e) => {
+      try {
+        if (id !== sequence) return;
+        if (e.data.error) throw Error(e.data.error);
+        if (e.data.ready) {
+          await chrome.scripting.executeScript({
+            target: { tabId },
+            files: ["bridge.js"],
+          });
+          if (id !== sequence) return;
+          port = chrome.tabs.connect(tabId, { name: "apex-local" });
+          port.onDisconnect.addListener(() => {
+            if (id === sequence) stop("Stopped · tab closed or emergency stop");
+          });
+          port.onMessage.addListener((msg) => {
+            if (msg.stop) stop(msg.stop);
+            else if (msg.x) worker?.postMessage({ x: msg.x });
+          });
+          timer = setTimeout(() => stop("Time limit reached"), seconds * 1000);
+          port.postMessage({ site, seconds, rays: network.meta.rays });
+          report("Driving on " + site + " · Escape to stop");
+        } else if (e.data.y) port?.postMessage(e.data);
+      } catch (err) {
+        stop(String(err));
+      }
+    };
+    worker.postMessage({ net: network });
+  } catch (e) {
+    stop(String(e));
+  }
+};
+el("stop").onclick = () => stop();
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") stop();
+});
+window.addEventListener("pagehide", () => stop());

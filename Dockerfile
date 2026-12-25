@@ -2,7 +2,8 @@ FROM node:22-bookworm-slim AS base
 WORKDIR /opt/apex
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY tsconfig.json index.html vite.config.ts ./
+COPY tsconfig.json index.html adapter.html mock.html vite.config.ts ./
+COPY extension/adapter.example.js extension/adapter.example.d.ts ./extension/
 COPY sim sim
 COPY server server
 COPY src src
