@@ -27,3 +27,7 @@ Keep hardware examples disarmed by default with no physical output mapping. The 
 ## Phase 6 · Platform checks and local release
 
 Keep progress in a local guest profile with export and deletion. Add a driver guide, quality checks, container configuration and a client loading signal for shared race starts.
+
+### Docker verification
+
+Fixed production delivery of the Three.js module and training worker. Checked both Compose services, browser training and a two-player race through the published ports.

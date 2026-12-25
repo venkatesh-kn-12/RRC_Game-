@@ -3,24 +3,14 @@ import { networkInterfaces } from "node:os";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { rooms } from "./rooms";
+import { assetType } from "./assets";
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
 const port = Number(process.env.PORT || 4173);
-const types: Record<string, string> = {
-  html: "text/html; charset=utf-8",
-  webp: "image/webp",
-  js: "text/javascript; charset=utf-8",
-  css: "text/css; charset=utf-8",
-  svg: "image/svg+xml",
-};
 const server = createServer(async (req, res) => {
   const path = (req.url || "/").split("?")[0];
   const file = path === "/" ? "index.html" : path.slice(1);
-  const type = types[file.split(".").pop()!];
-  if (
-    !["HEAD", "GET"].includes(req.method || "") ||
-    !/^(assets\/)?[A-Za-z0-9_-]+\.[a-z0-9]+$/.test(file) ||
-    !type
-  ) {
+  const type = assetType(file);
+  if (!["HEAD", "GET"].includes(req.method || "") || !type) {
     res.writeHead(404).end();
     return;
   }
