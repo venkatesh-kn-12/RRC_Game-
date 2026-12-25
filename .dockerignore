@@ -1,0 +1,12 @@
+node_modules
+dist
+artifacts
+.git
+.github
+*.local
+.env*
+**/__pycache__
+docs
+hardware
+extension
+tests

@@ -82,9 +82,9 @@ export function hud(
         "#c8aaff",
       ][i];
       ctx.beginPath();
-      history.forEach((v, j) =>
-        ctx.lineTo(120 + j * 2.75, y - clamp(v[i], 0, 1) * 44),
-      );
+      history.forEach((v, j) => {
+        ctx.lineTo(120 + j * 2.75, y - clamp(v[i], 0, 1) * 44);
+      });
       ctx.stroke();
     });
     ctx.strokeStyle = "#ffffff80";
@@ -178,7 +178,9 @@ export function hud(
  <div class="steer"><i style="left:${45 + me.steer * 80}%"></i></div><div class="row"><small>${Math.round(temp)}°C · ${Math.round(wear * 100)}% wear</small><small>${auto ? "AUTO" : ["Chase", "Driver", "Top"][view]}</small></div>`;
     ctx.clearRect(0, 0, 550, 360);
     ctx.beginPath();
-    xs.forEach((x, i) => ctx.lineTo(X(x), Y(zs[i])));
+    xs.forEach((x, i) => {
+      ctx.lineTo(X(x), Y(zs[i]));
+    });
     ctx.closePath();
     ctx.strokeStyle = "#080811b8";
     ctx.lineWidth = 19;

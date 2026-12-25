@@ -150,9 +150,9 @@ Independent stop → hardware drive disable</pre>
     ctx.lineJoin = "round";
     function line(path: number[][], color: string, w: number) {
       ctx.beginPath();
-      path.forEach(([x, z]) =>
-        ctx.lineTo(30 + (x - dx) * k, 30 + (z - dz) * k),
-      );
+      path.forEach(([x, z]) => {
+        ctx.lineTo(30 + (x - dx) * k, 30 + (z - dz) * k);
+      });
       ctx.strokeStyle = color;
       ctx.lineWidth = w;
       ctx.stroke();
@@ -163,20 +163,18 @@ Independent stop → hardware drive disable</pre>
     line(pts, "#2d3945", Math.max(4, t.data.width * k - 3));
     line(first.path, "#47f3b1", 3);
   }
-  el.querySelectorAll<HTMLInputElement>("[data-rc]").forEach(
-    (slider) =>
-      (slider.oninput = () => {
-        const key = slider.dataset.rc as keyof RC;
-        p[key] = +slider.value;
-        slider.parentElement!.querySelector("output")!.textContent =
-          slider.value;
-        if (key === "width" || key === "wheelbase") {
-          view.destroy();
-          view = viewer($("#viewer"), p);
-        }
-        refresh();
-      }),
-  );
+  el.querySelectorAll<HTMLInputElement>("[data-rc]").forEach((slider) => {
+    slider.oninput = () => {
+      const key = slider.dataset.rc as keyof RC;
+      p[key] = +slider.value;
+      slider.parentElement!.querySelector("output")!.textContent = slider.value;
+      if (key === "width" || key === "wheelbase") {
+        view.destroy();
+        view = viewer($("#viewer"), p);
+      }
+      refresh();
+    };
+  });
   for (const id of ["#floor", "#sensor", "#driverRC"]) $(id).oninput = refresh;
   $("#rcTrack").onchange = () => {
     t = new Circuit(tracks[+val("rcTrack")]);

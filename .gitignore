@@ -5,3 +5,8 @@ artifacts/
 *.local
 *.tsbuildinfo
 __pycache__/
+
+.env
+.env.*
+.venv/
+*.pyc

@@ -37,7 +37,9 @@
   #sheets {
     display: block;
     color: black;
-    font: 10px Arial;
+    font:
+      10px Arial,
+      sans-serif;
   }
   #sheets article {
     break-after: page;

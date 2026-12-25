@@ -176,9 +176,9 @@ export async function academy() {
     const v = ++version;
     dispose();
     shell.innerHTML = menu(name) + '<div id="workspace"></div>';
-    shell
-      .querySelectorAll<HTMLButtonElement>("[data-ed]")
-      .forEach((b) => (b.onclick = () => tab(b.dataset.ed!)));
+    shell.querySelectorAll<HTMLButtonElement>("[data-ed]").forEach((b) => {
+      b.onclick = () => tab(b.dataset.ed!);
+    });
     const target = shell.querySelector<HTMLElement>("#workspace")!;
     if (name === "Lessons") dispose = lesson(target);
     else {
@@ -254,7 +254,7 @@ function lesson(el: HTMLElement) {
         .join("") +
       '<button id="classroom">Classroom ↗</button></aside><div class="work"><div class="row"><select id="course">' +
       options(track) +
-      '</select><button id="restart" class="secondary">Restart</button></div><canvas width="900" height="480" id="road"></canvas><div class="row data" id="stats"></div><canvas id="curve" width="900" height="90"></canvas><small>Reward per step · the blue trace shows the last completed lap</small><div id="quiz"><h3>' +
+      '</select><button id="restart" class="secondary">Restart</button></div><canvas width="900" height="480" id="road"></canvas><div class="row data" id="stats"></div><canvas id="curve" width="900" height="90"></canvas><small>Reward per step · blue shows your best completed path in this preview</small><div id="quiz"><h3>' +
       q +
       "</h3>" +
       [right, wrong]
@@ -289,26 +289,26 @@ function lesson(el: HTMLElement) {
     };
     sync();
     const choose = (i: number) => {
-      localStorage.apexLesson = String((ix = i));
+      localStorage.apexLesson = String(i);
+      ix = i;
       render();
     };
-    el.querySelectorAll<HTMLButtonElement>("[data-index]").forEach(
-      (b) => (b.onclick = () => choose(+b.dataset.index!)),
-    );
+    el.querySelectorAll<HTMLButtonElement>("[data-index]").forEach((b) => {
+      b.onclick = () => choose(+b.dataset.index!);
+    });
     $("#next").onclick = () => choose((ix + 1) % 12);
-    el.querySelectorAll<HTMLButtonElement>("[data-answer]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          const ok = b.dataset.answer === "true";
-          if (ok) {
-            done.add(ix);
-            localStorage.apexDone = JSON.stringify([...done]);
-            $(".eduHero .tag").textContent =
-              "Driving school · " + done.size + " / 12 complete";
-          }
-          $("#answer").textContent = (ok ? "Correct. " : "Try again. ") + why;
-        }),
-    );
+    el.querySelectorAll<HTMLButtonElement>("[data-answer]").forEach((b) => {
+      b.onclick = () => {
+        const ok = b.dataset.answer === "true";
+        if (ok) {
+          done.add(ix);
+          localStorage.apexDone = JSON.stringify([...done]);
+          $(".eduHero .tag").textContent =
+            "Driving school · " + done.size + " / 12 complete";
+        }
+        $("#answer").textContent = (ok ? "Correct. " : "Try again. ") + why;
+      };
+    });
     $("#apply").onclick = () => {
       try {
         p = parse(code.value);
@@ -318,16 +318,15 @@ function lesson(el: HTMLElement) {
         $("#effect").textContent = (e as Error).message;
       }
     };
-    el.querySelectorAll<HTMLInputElement>("[data-param]").forEach(
-      (s) =>
-        (s.oninput = () => {
-          const key = s.dataset.param as keyof Params;
-          p[key] = +s.value;
-          s.parentElement!.querySelector("output")!.textContent = s.value;
-          sync();
-          $("#effect").textContent = limits[key][3] + ". " + limits[key][4];
-        }),
-    );
+    el.querySelectorAll<HTMLInputElement>("[data-param]").forEach((s) => {
+      s.oninput = () => {
+        const key = s.dataset.param as keyof Params;
+        p[key] = +s.value;
+        s.parentElement!.querySelector("output")!.textContent = s.value;
+        sync();
+        $("#effect").textContent = limits[key][3] + ". " + limits[key][4];
+      };
+    });
     $("#preset").onchange = (e) => {
       const n = (e.target as HTMLSelectElement).selectedIndex;
       p = {
@@ -352,7 +351,7 @@ function lesson(el: HTMLElement) {
       chart = $<HTMLCanvasElement>("#curve").getContext("2d")!;
     const start = () => {
       Object.assign(c, grid(t));
-      if (ix !== 4) {
+      if (ix !== 0) {
         c.s = Math.max(
           0,
           t.path.findIndex((pt) => Math.abs(pt.k) > 0.009) * t.spacing - 75,
@@ -464,13 +463,15 @@ function lesson(el: HTMLElement) {
         value.toFixed(2);
       chart.clearRect(0, 0, 900, 90);
       chart.beginPath();
-      samples.forEach((r, i) => chart.lineTo(i * 5, clamp(54 - 13 * r, 3, 88)));
+      samples.forEach((r, i) => {
+        chart.lineTo(i * 5, clamp(54 - 13 * r, 3, 88));
+      });
       chart.strokeStyle = "#69e7bc";
       chart.lineWidth = 3;
       chart.stroke();
       trace.push([c.x, c.z]);
       if (c.lap || c.hit > 0 || c.tick > 120 * 225) {
-        if (c.lap && c.tick < best) {
+        if (c.lap && c.tick < best && (episode > 1 || ix === 0)) {
           ghost = trace;
           best = c.tick;
         }

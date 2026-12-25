@@ -88,7 +88,8 @@ export function start(page: string, mode: number) {
     gpu = "n/a";
   environment.dispose();
   generator.dispose();
-  let raf = 0;
+  let raf = 0,
+    loadingFrames = 0;
   const duel = !online && !sandbox && !garage && session.opponent,
     watch = online ? net.model : session.watch;
   session.watch = session.opponent = undefined;
@@ -802,9 +803,9 @@ export function start(page: string, mode: number) {
       lastLight = light;
       if (!light) say("GO!", 1.1);
     }
-    world.signals.forEach((m, i) =>
-      m.color.set(i < light ? "#ff2014" : "#370709"),
-    );
+    world.signals.forEach((m, i) => {
+      m.color.set(i < light ? "#ff2014" : "#370709");
+    });
     world.line.visible = cfg.line && !finished;
     world.rain.position.copy(camera.position);
     world.rain.position.y -= (elapsed * 15) % 3;
@@ -844,15 +845,17 @@ export function start(page: string, mode: number) {
       if (view === 1) $("dash").hidden = true;
       if (finished) $("lab").hidden = true;
       $("lights").innerHTML =
-        count > 0
-          ? "<div>" +
-            [0, 1, 2, 3, 4]
-              .map((i) => '<i class="' + (i < light ? "on" : "") + '"></i>')
-              .join("") +
-            "</div><b>Hold " +
-            cfg.keys.gas.replace("Key", "") +
-            " or ↑ to launch</b>"
-          : "";
+        online && count > 6
+          ? "<b>Waiting for drivers to load</b>"
+          : count > 0
+            ? "<div>" +
+              [0, 1, 2, 3, 4]
+                .map((i) => '<i class="' + (i < light ? "on" : "") + '"></i>')
+                .join("") +
+              "</div><b>Hold " +
+              cfg.keys.gas.replace("Key", "") +
+              " or ↑ to launch</b>"
+            : "";
       $("visor").hidden = view !== 1 || finished;
       $("visor").classList.toggle(
         "wet",
@@ -929,6 +932,7 @@ export function start(page: string, mode: number) {
       if (pending) gl.beginQuery(ext.TIME_ELAPSED_EXT, pending);
     }
     renderer.render(scene, camera);
+    if (online && ++loadingFrames === 2) net.loaded();
     if (measure && pending) gl.endQuery(ext.TIME_ELAPSED_EXT);
     frames++;
     ms += performance.now() - now;

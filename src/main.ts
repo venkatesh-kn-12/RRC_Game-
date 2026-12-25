@@ -263,9 +263,9 @@ function circuits(group = "Real") {
     "</div>" +
     (group === "Real" ? attribution : "") +
     "</section>";
-  app
-    .querySelectorAll<HTMLButtonElement>("[data-filter]")
-    .forEach((el) => (el.onclick = () => circuits(el.dataset.filter!)));
+  app.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach((el) => {
+    el.onclick = () => circuits(el.dataset.filter!);
+  });
 }
 function garage() {
   app.innerHTML =
@@ -317,7 +317,7 @@ export async function go(action: string) {
     return popup(
       "Driver profile",
       field("driver", "Display name") +
-        '<p>Your settings, custom circuits and ghosts are stored in this browser.</p><div class="actions">' +
+        '<p>This browser stores settings, circuits, ghosts, lessons, training runs and driving samples. <a href="/guide.html" style="color:white" target="_blank" rel="noopener">Open guide</a></p><div class="actions">' +
         btn("export", "Export data") +
         btn("erase", "Clear data") +
         btn("close", "Done", "primary") +
@@ -326,7 +326,7 @@ export async function go(action: string) {
   if (action === "erase")
     return popup(
       "Clear local data?",
-      '<p>All ApexLab settings, ghosts and custom circuits on this browser will be deleted.</p><div class="actions">' +
+      '<p>This clears all local ApexLab data including recorded driving samples, models, notes and progress. Room records remain until the server stops.</p><div class="actions">' +
         btn("close", "Cancel") +
         btn("eraseYes", "Delete", "primary") +
         "</div>",
@@ -397,6 +397,7 @@ export async function go(action: string) {
     action = "Race";
   }
   if (action.startsWith("mode")) {
+    if (page !== "Race") await go("Race");
     mode = +action.slice(4);
     home();
     return;

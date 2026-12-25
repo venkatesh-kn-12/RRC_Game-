@@ -3,6 +3,7 @@ import { fresh } from "../sim/policy";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage();
+page.setDefaultTimeout(45000);
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));
 try {

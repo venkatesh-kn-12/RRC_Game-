@@ -30,7 +30,10 @@ export function testRC(
   model?: Model,
   ideal = false,
 ) {
-  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rng = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
   const c = grid(t);
   let x = t.at(0).x * scale,
     z = t.at(0).z * scale,

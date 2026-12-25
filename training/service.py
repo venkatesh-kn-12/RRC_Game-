@@ -1,5 +1,6 @@
 """Loopback-only, single-user Python queue. No user code is executed."""
 import collections
+import os
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import queue
@@ -86,4 +87,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     threading.Thread(target=worker,daemon=True).start()
-    ThreadingHTTPServer(("127.0.0.1",8787),Handler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0" if os.getenv("APEX_CONTAINER")=="1" else "127.0.0.1",8787),Handler).serve_forever()

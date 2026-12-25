@@ -12,11 +12,14 @@ export class Sound {
       if (this.ctx.state === "suspended") this.ctx.resume();
       return;
     }
-    const ctx = (this.ctx = new AudioContext()),
-      master = (this.master = ctx.createGain());
+    const ctx = new AudioContext(),
+      master = ctx.createGain();
+    this.ctx = ctx;
+    this.master = master;
     master.connect(ctx.destination);
     this.volume();
-    const filter = (this.filter = ctx.createBiquadFilter());
+    const filter = ctx.createBiquadFilter();
+    this.filter = filter;
     filter.frequency.value = 3200;
     filter.connect(master);
     this.motor = ctx.createGain();
@@ -71,9 +74,9 @@ export class Sound {
   update(rpm = 0, speed = 0, slip = 0, crowd = 0, cockpit = false) {
     if (!this.ctx) return;
     const time = this.ctx.currentTime;
-    this.osc.forEach((o, i) =>
-      o.frequency.setTargetAtTime((rpm / 60) * [1, 3, 2.02][i], time, 0.04),
-    );
+    this.osc.forEach((o, i) => {
+      o.frequency.setTargetAtTime((rpm / 60) * [1, 3, 2.02][i], time, 0.04);
+    });
     this.motor!.gain.setTargetAtTime(rpm ? 0.058 : 0, time, 0.04);
     this.wind!.gain.setTargetAtTime(speed * 0.0015 + slip * 0.24, time, 0.1);
     this.crowd!.gain.setTargetAtTime(

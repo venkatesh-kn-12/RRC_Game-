@@ -32,15 +32,13 @@ try {
   await page.click("#classroom");
   const f = page.waitForEvent("download");
   await page.getByText("Export progress", { exact: true }).click();
-  await page
-    .locator(".classDialog input[type=file]")
-    .setInputFiles({
-      name: "student.json",
-      mimeType: "application/json",
-      buffer: await import("node:fs/promises").then(async (fs) =>
-        fs.readFile((await (await f).path())!),
-      ),
-    });
+  await page.locator(".classDialog input[type=file]").setInputFiles({
+    name: "student.json",
+    mimeType: "application/json",
+    buffer: await import("node:fs/promises").then(async (fs) =>
+      fs.readFile((await (await f).path())!),
+    ),
+  });
   await page
     .getByText("1 of 1 matching submissions completed this lesson.")
     .waitFor();

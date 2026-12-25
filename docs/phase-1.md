@@ -1,6 +1,6 @@
 # Standalone racing milestone · 0.1.0
 
-ApexLab is playable locally. This is a development milestone in Phase 1. The broader educational and training platform has not started.
+This report covers the first playable build of ApexLab. For the later educational and training features, see the [project index](../README.md#project-notes).
 
 ## What works
 
@@ -69,4 +69,4 @@ The browser tests enforce the first three limits. The texture estimate counts un
 | 65–80 s | Cut to the host creating a room. Join on a second browser and change to a banked oval. Ready up on both. |
 | 80–95 s | Cut to a one-lap finish, the podium, confetti and trophy. Select Highlights to close with trackside and aerial replay shots. |
 
-The standalone game still has open quality items above. The RL lessons, model training, model racing, browser extension, RC materials and full platform release are outside this milestone.
+For later milestones and the current test summary, see the [local release report](phase-6.md).

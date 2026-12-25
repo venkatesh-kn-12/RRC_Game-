@@ -23,3 +23,7 @@ Store rankings in memory for server-verified one-lap ghost rooms. Verify with an
 ## Phase 5 · RC Studio and bench guidance
 
 Keep hardware examples disarmed by default with no physical output mapping. The RC model is an educational approximation for bench planning. Hardware integration requires measured calibration and an independent stop.
+
+## Phase 6 · Platform checks and local release
+
+Keep progress in a local guest profile with export and deletion. Add a driver guide, quality checks, container configuration and a client loading signal for shared race starts.

@@ -15,11 +15,15 @@
     "test": "tsx --test tests/*.test.ts",
     "check": "tsc",
     "bench": "tsx tests/bench.ts",
-    "e2e": "tsx tests/browser.ts && tsx tests/friends.ts",
+    "e2e": "tsx tests/browser.ts && tsx tests/friends.ts && tsx tests/academy.ts && tsx tests/training.ts && tsx tests/models.ts && tsx tests/rc.ts && tsx tests/courses.ts && tsx tests/profile.ts",
     "play": "tsx server/play.ts",
-    "lan": "npm run build && tsx server/play.ts --lan"
+    "lan": "npm run build && tsx server/play.ts --lan",
+    "lint": "biome lint src sim server tests training extension --diagnostic-level=error",
+    "verify": "npm run lint && npm test && npm run build",
+    "train": "python training/service.py"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^22.20.8",
     "@types/three": "^0.180.0",
     "@types/ws": "^8.18.2",

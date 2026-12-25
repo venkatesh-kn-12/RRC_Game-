@@ -15,6 +15,7 @@ import {
   type Input,
 } from "../sim/physics";
 type Driver = {
+  loaded: boolean;
   model?: Model;
   replica?: Car;
   key: string;
@@ -48,7 +49,7 @@ const send = (s: WebSocket, data: unknown) => {
 function update(room: Room) {
   const { code, track, laps, weather, bots, start, skill, contact, assist } =
     room;
-  room.drivers.forEach((d, id) =>
+  room.drivers.forEach((d, id) => {
     send(d.socket, {
       code,
       track,
@@ -68,8 +69,8 @@ function update(room: Room) {
         color: p.color,
         away: !!p.away,
       })),
-    }),
-  );
+    });
+  });
 }
 function bounded(x: unknown, min: number, max: number) {
   return typeof x === "number" && Number.isFinite(x) ? clamp(x, min, max) : min;
@@ -167,6 +168,7 @@ export function rooms(server: Server) {
                     : "PPO · "
                   : "") + String(m.name || "Guest").slice(0, 16),
               away: 0,
+              loaded: false,
               lastReset: 0,
               ready: false,
             };
@@ -193,7 +195,9 @@ export function rooms(server: Server) {
               ...tracks[track],
               surface: weather === "Rain" ? "wet" : "tarmac",
             });
-            room.drivers.forEach((d) => (d.ready = false));
+            room.drivers.forEach((d) => {
+              d.ready = false;
+            });
           }
           if (m.cmd === "ready") driver.ready = !driver.ready;
           if (
@@ -201,15 +205,26 @@ export function rooms(server: Server) {
             driver === room.drivers[0] &&
             room.drivers.every((d) => d.ready && !d.away)
           ) {
-            room.start = Date.now() + 5500;
+            room.start = Date.now() + 50500; // Fallback if a participant stalls while loading.
             if (!room.contact && room.laps === 1)
-              room.drivers.forEach((d, i) => (d.replica = grid(room!.t, i)));
+              room.drivers.forEach((d, i) => {
+                d.replica = grid(room!.t, i);
+              });
             room.cars = Array.from(
               { length: room.drivers.length + room.bots },
               (_, i) => grid(room!.t, i, defaults, room!.laps),
             );
           }
           update(room);
+        } else if (m.cmd === "loaded" && !driver.loaded) {
+          driver.loaded = true;
+          if (
+            room.drivers.every((d) => d.loaded) &&
+            room.start - Date.now() > 5500
+          ) {
+            room.start = Date.now() + 5500;
+            update(room);
+          }
         } else if (m.cmd === "drive" && !driver.model) {
           driver.input = {
             gas: bounded(m.gas, 0, 1),
@@ -344,7 +359,9 @@ export function rooms(server: Server) {
             damage,
           }),
         );
-        r.drivers.forEach((d, i) => send(d.socket, { cars, self: r.cars[i] }));
+        r.drivers.forEach((d, i) => {
+          send(d.socket, { cars, self: r.cars[i] });
+        });
       }
     }
   }, 1000 / 60);

@@ -165,7 +165,9 @@ export function cockpit(
     [0.134, -0.081],
     [0.103, -0.117],
   ];
-  corners.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+  corners.forEach(([x, y], i) => {
+    i ? shape.lineTo(x, y) : shape.moveTo(x, y);
+  });
   shape.closePath();
   const geo = new T.ExtrudeGeometry(shape, {
     depth: 0.024,
@@ -411,7 +413,7 @@ export function cockpit(
     const hash = lapTime.slice(0, -2) + "/" + speed + "/" + c.gear;
     if (hash === last) return;
     last = hash;
-    lamps.forEach((l, i) =>
+    lamps.forEach((l, i) => {
       l.color.set(
         i < c.rpm / 750
           ? i > 12
@@ -420,8 +422,8 @@ export function cockpit(
               ? "#ff241c"
               : "#58f295"
           : "#414440",
-      ),
-    );
+      );
+    });
     const ctx = lcd.image.getContext("2d") as CanvasRenderingContext2D;
     ctx.fillStyle = "#040909";
     ctx.fillRect(0, 0, 512, 224);

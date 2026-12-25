@@ -166,16 +166,15 @@ export function celebration(
   const mat = new T.Matrix4();
   return (time: number, camera: T.PerspectiveCamera) => {
     actors.forEach((a, i) => {
-      a.arms.forEach(
-        (arm, j) =>
-          (arm.rotation.z =
-            (j === 0 ? -1 : 1) *
-            (i === 0
-              ? 2.78
-              : i + 1 === place
-                ? 0.34
-                : 2.15 + Math.sin(time * 6) * 0.3)),
-      );
+      a.arms.forEach((arm, j) => {
+        arm.rotation.z =
+          (j === 0 ? -1 : 1) *
+          (i === 0
+            ? 2.78
+            : i + 1 === place
+              ? 0.34
+              : 2.15 + Math.sin(time * 6) * 0.3);
+      });
       a.helmet.rotation.x =
         place === i + 1 && place !== 1 ? 0.34 : Math.sin(time * 4) * 0.06;
     });

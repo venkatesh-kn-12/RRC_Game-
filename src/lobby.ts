@@ -23,6 +23,7 @@ export const net = {
   cars: [] as Car[],
   self: undefined as Car | undefined,
   send: (input: Input) => send({ cmd: "drive", ...input }),
+  loaded: () => send({ cmd: "loaded" }),
   reset: () => send({ cmd: "reset" }),
   leave,
 };
@@ -146,13 +147,12 @@ function selectTrack() {
     "Choose circuit",
     `<div class="brief"><div class="filter">${types.map((type) => '<button data-type="' + type + '" class="' + (picker === type ? "selected" : "") + '">' + filters[type] + "</button>").join("")}<button id="random">Random</button></div><div class="picker">${list.map(({ d, i }) => `<button class="${i === current.track ? "selected" : ""}" data-track="${i}">${mapData(i).svg}${esc(d.name)}<small>${mapData(i).length.toFixed(3)} km${d.venue ? " · " + d.venue.turns + " turns" : ""}</small></button>`).join("")}</div>${picker === "Real" ? attribution : ""}<div class="actions"><button id="cancelPicker" class="secondary">Back to grid</button></div></div>`,
   );
-  modal.querySelectorAll<HTMLElement>("[data-type]").forEach(
-    (el) =>
-      (el.onclick = () => {
-        picker = el.dataset.type!;
-        selectTrack();
-      }),
-  );
+  modal.querySelectorAll<HTMLElement>("[data-type]").forEach((el) => {
+    el.onclick = () => {
+      picker = el.dataset.type!;
+      selectTrack();
+    };
+  });
   function pick(i: number) {
     picker = "";
     send({
@@ -163,9 +163,9 @@ function selectTrack() {
       track: i,
     });
   }
-  modal
-    .querySelectorAll<HTMLElement>("[data-track]")
-    .forEach((el) => (el.onclick = () => pick(+el.dataset.track!)));
+  modal.querySelectorAll<HTMLElement>("[data-track]").forEach((el) => {
+    el.onclick = () => pick(+el.dataset.track!);
+  });
   $("random").onclick = () =>
     pick(list[Math.floor(Math.random() * list.length)].i);
   $("cancelPicker").onclick = () => {
@@ -226,20 +226,19 @@ function roomView() {
       picker = "Real";
       selectTrack();
     };
-    modal.querySelectorAll("select").forEach(
-      (s) =>
-        (s.onchange = () =>
-          send({
-            cmd: "configure",
-            track: m.track,
-            laps: +$("laps").value,
-            bots: +$("bots").value,
-            skill: skill[levels.indexOf($("pace").value)],
-            weather: $("weather").value,
-            assist: $("assist").value,
-            contact: $("contact").value === "On",
-          })),
-    );
+    modal.querySelectorAll("select").forEach((s) => {
+      s.onchange = () =>
+        send({
+          cmd: "configure",
+          track: m.track,
+          laps: +$("laps").value,
+          bots: +$("bots").value,
+          skill: skill[levels.indexOf($("pace").value)],
+          weather: $("weather").value,
+          assist: $("assist").value,
+          contact: $("contact").value === "On",
+        });
+    });
   }
 }
 function connect(cmd: string) {
@@ -253,11 +252,12 @@ function connect(cmd: string) {
     config.driver = $("driver").value.trim() || "Guest Driver";
     save();
   }
-  const ws = (socket = new WebSocket(
+  const ws = new WebSocket(
     (location.protocol === "https:" ? "wss://" : "ws://") +
       location.host +
       "/rooms",
-  ));
+  );
+  socket = ws;
   ws.onopen = () =>
     send({
       cmd,

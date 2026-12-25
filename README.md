@@ -1,10 +1,10 @@
 # ApexLab
 
-A browser racing game with a shared TypeScript simulation, a track editor, local time trials and real-time multiplayer rooms. This is the standalone racing milestone. Later education and training modules are pending.
+A browser racing game with a shared TypeScript simulation, a track editor, local time trials and real-time multiplayer rooms. Open Academy for twelve lessons, browser training, model comparisons and an RC planning studio.
 
 ![Melbourne from the driver's seat](docs/previews/melbourne.png)
 
-[View the circuit selector](docs/previews/circuits.png) · [Preview the garage menu](docs/previews/home.png)
+[View the circuit selector](docs/previews/circuits.png) · [Preview the race menu](docs/previews/home.png) · [Invite a friend](docs/previews/room.png) · [Training preview](docs/previews/training.png)
 
 ## Launch
 
@@ -46,6 +46,14 @@ Start in **Circuits → Real circuits**. The red dot marks the start. Choose a r
 
 Begin with Assisted. Use the distance boards as landmarks. Brake while the car is straight and release pressure as you turn. Accelerate progressively as you unwind the steering. Try braking at the same point in rain to see how much grip changes. For less help, choose Realistic or Simulator. The line is an estimate and the car has an automatic gearbox.
 
+## Learn and train
+
+Open **Academy** for the short lessons. Quiz progress is local. Under **Training**, choose the browser target and start eight updates. Compare the next run, or use a recording from a manual time trial for imitation. Track progress and estimates are explained in the [training report](docs/phase-3.md). **Models** compares your saved policy with your own driving or another policy. The multiplayer entry panel lets each person choose a saved policy.
+
+**RC Studio** provides a virtual bench, disturbance tests, a printable floor plan and chassis export. Read the [hardware guidance](hardware/README.md) before interpreting the estimates. The included templates are disarmed examples with no physical motor output.
+
+Python is optional for regular players. For the Gym interface, install the packages in training/requirements.txt in an isolated environment. Use npm run train for the separate local queue. Docker users can run docker compose up --build to start the web app and queue on loopback. The browser training worker runs locally even without the queue. See [architecture and API](docs/architecture.md).
+
 ## Testing and development
 
 - `npm run check` runs strict TypeScript checking. `npm test` requires Python on PATH and covers vehicle behaviour, circuit laps, determinism, the Python bridge and room authority.
@@ -56,6 +64,6 @@ Begin with Assisted. Use the distance boards as landmarks. Brake while the car i
 
 ## Project notes
 
-[Milestone and demo](docs/phase-1.md) · [Decisions](DECISIONS.md) · [Changelog](CHANGELOG.md) · [Track sources and artwork](ASSETS.md) · [Third-party notices](THIRD_PARTY.md)
+[Driving](docs/phase-1.md) · [Academy](docs/phase-2.md) · [Training](docs/phase-3.md) · [Model races](docs/phase-4.md) · [RC Studio](docs/phase-5.md) · [Platform checks](docs/phase-6.md) · [Contributing](CONTRIBUTING.md) · [Decisions](DECISIONS.md) · [Changelog](CHANGELOG.md) · [Track sources and artwork](ASSETS.md) · [Third-party notices](THIRD_PARTY.md)
 
 Original code is MIT licensed. The venue data is CC BY 4.0. See [licence](LICENSE) and [credits](ASSETS.md) before redistributing.

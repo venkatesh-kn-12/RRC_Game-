@@ -44,7 +44,14 @@ test(
       assert.equal((await ask(a, { cmd: "start" })).start, 0);
       await ask(a, { cmd: "ready" }, (p) => p.drivers[0].ready);
       await ask(b, { cmd: "ready" }, (p) => p.drivers[1].ready);
-      const start = await ask(a, { cmd: "start" }, (p) => p.start);
+      const pre = await ask(a, { cmd: "start" }, (p) => p.start);
+      assert.ok(pre.start - pre.now > 45000);
+      b.send(JSON.stringify({ cmd: "loaded" }));
+      const start = await ask(
+        a,
+        { cmd: "loaded" },
+        (p) => p.start > 0 && p.start - p.now <= 5500,
+      );
       assert.ok(start.start > start.now);
       b.close();
       await new Promise((r) => setTimeout(r, 120));

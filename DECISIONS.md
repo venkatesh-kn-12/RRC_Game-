@@ -1,7 +1,7 @@
 # Project decisions
 
 - The second brief governs the three driving cameras. Garage orbit and post-finish cameras operate outside the driving cycle.
-- Start with the standalone racing game. Treat the present commit as a Phase 1 development milestone. The learning modules, training service, model races, extension, RC guidance and platform release still depend on that phase.
+- Make the standalone racing game independently playable. Load Academy, training, model races and RC Studio only when needed. The optional extension installs separately.
 - Use strict TypeScript, Vite, Three.js and ws. A small typed settings object and explicit lifecycle functions are sufficient for this release. The Node room server attaches to the same local HTTP server. Rooms and reconnect sessions are in memory.
 - Python calls the original TypeScript via a persistent Node child process and JSON lines. This keeps one implementation of the equations and avoids a second port. It requires Node locally. A WASM build and a Gymnasium interface remain future work.
 - The initial menu uses an original compressed studio still with restrained motion. It stays red when changing teams. Users inspect the chosen body paint in the interactive garage and drive it on track. The live car consists of procedural surfaces, tubes and meshes. There are no external meshes to compress or distribute.
@@ -22,3 +22,5 @@
 - Store rankings in memory for server-verified one-lap ghost rooms. Verify with an independent state advanced from the same server inputs. The opt-in extension only supports the project's linear ONNX policy and collaborating pages.
 
 - Keep hardware examples disarmed by default with no physical output mapping. The RC model is an educational approximation for bench planning. Hardware integration requires measured calibration and an independent stop.
+
+- Keep progress in a local guest profile with export and deletion. Add a driver guide, quality checks, container configuration and a client loading signal for shared race starts.

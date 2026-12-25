@@ -59,9 +59,19 @@ try {
   await player.waitForSelector("#start:enabled");
   await player.screenshot({ path: "artifacts/room.png" });
   await player.click("#start");
-  for (const page of [player, guest]) await page.waitForSelector(".hud");
+  await Promise.all(
+    [player, guest].map((page) =>
+      page.waitForSelector(".lights i", { timeout: 45000 }),
+    ),
+  );
   await Promise.all([player.keyboard.down("w"), guest.keyboard.down("w")]);
-  await player.waitForTimeout(7950);
+  await Promise.all(
+    [player, guest].map((page) =>
+      page.waitForFunction(
+        () => Number(document.querySelector(".speed")?.textContent) > 80,
+      ),
+    ),
+  );
   await player.screenshot({ path: "artifacts/friends.png" });
   assert.ok(+(await player.locator(".speed").innerText()) > 0);
   assert.ok(+(await guest.locator(".speed").innerText()) > 0);

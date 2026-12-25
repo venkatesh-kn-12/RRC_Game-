@@ -102,7 +102,10 @@ export function studio(scene: T.Scene) {
 }
 function seeded() {
   let n = 7913;
-  return () => (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296;
+  return () => {
+    n = (Math.imul(1664525, n) + 1013904223) >>> 0;
+    return n / 4294967296;
+  };
 }
 export function rise(t: Circuit, s: number) {
   return t.elevation(s);

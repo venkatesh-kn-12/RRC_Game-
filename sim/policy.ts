@@ -119,12 +119,11 @@ export function cloneDriving(m: Model, examples: Example[]) {
         i > 0 ? f + 0.01 * (Math.random() - 0.5) : f,
       );
       const pred = predict(m, input);
-      m.actor.forEach((w, j) =>
-        w.forEach(
-          (v, k) =>
-            (w[k] = clamp(v + 0.002 * (y[j] - pred[j]) * input[k], -1, 1)),
-        ),
-      );
+      m.actor.forEach((w, j) => {
+        w.forEach((v, k) => {
+          w[k] = clamp(v + 0.002 * (y[j] - pred[j]) * input[k], -1, 1);
+        });
+      });
     }
   m.kind = "Imitation";
   return m;

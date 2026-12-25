@@ -354,12 +354,10 @@ export class Circuit {
         b = this.get(i + 1);
       p.yaw = atan2(b.z - a.z, b.x - a.x);
     });
-    this.path.forEach(
-      (p, i) =>
-        (p.k =
-          angle(this.get(i + 2).yaw - this.get(i - 2).yaw) /
-          (4 * this.spacing)),
-    );
+    this.path.forEach((p, i) => {
+      p.k =
+        angle(this.get(i + 2).yaw - this.get(i - 2).yaw) / (4 * this.spacing);
+    });
   }
   get(i: number) {
     return this.path[mod(i, this.path.length)];

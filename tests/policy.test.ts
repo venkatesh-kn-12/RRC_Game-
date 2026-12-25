@@ -22,7 +22,10 @@ test("PPO and demonstration fitting, held-out evaluation and model export", () =
   assert.ok(predict(m, x)[0] > 0.05);
   const before = JSON.stringify(m.actor);
   let seed = 37;
-  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rng = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
   for (let i = 0; i < 3; i++) assert.ok(Number.isFinite(update(m, rng).score));
   assert.notEqual(JSON.stringify(m.actor), before);
   assert.equal(m.updates, 3);
