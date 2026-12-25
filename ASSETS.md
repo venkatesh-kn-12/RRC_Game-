@@ -61,3 +61,7 @@ The procedural chassis in src/chassis.ts, its recorded assembly demonstration in
 ## Independent actors
 
 The single and multi actor pairs in public/models, chart and measurements are original MIT work trained with training/ppo.py on ApexLab simulation samples. See [training and evaluation](docs/phase-7-a.md). ONNX Runtime Web 1.22.0 is a lazy-loaded MIT dependency from Microsoft, distributed via npm. Its local JavaScript and WASM are runtime code.
+
+## Race presentation
+
+The menu, racing, last-lap and podium music, event cues, noise layers and motor oscillators are original Web Audio synthesis in src/score.ts and src/sound.ts, MIT. No samples or recordings were imported. The driver and crew bone rigs, opening shot timeline, party spray, trophy, spectator and marshal geometry, rain canopies, flags and GPU motion are original MIT assets in src/film.ts, src/opening.json and src/world.ts. The WebM demonstrations record this game and its credited backgrounds.

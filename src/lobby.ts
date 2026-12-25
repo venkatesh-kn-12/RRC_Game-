@@ -20,6 +20,7 @@ export const net = {
   start: 0,
   names: [] as string[],
   colors: [] as string[],
+  ceremony: true,
   assist: "Assisted",
   cars: [] as Car[],
   self: undefined as Car | undefined,
@@ -61,6 +62,7 @@ type Rules = {
   weather: string;
   laps: number;
   bots: number;
+  ceremony: boolean;
   contact: boolean;
   skill: number;
   assist: string;
@@ -75,6 +77,7 @@ const localRules = (): Rules => ({
   bots: Math.min(config.bots, 12),
   weather: config.weather,
   skill: skill[levels.indexOf(config.difficulty)],
+  ceremony: config.ceremony,
   contact: true,
   assist: config.setup.assist,
 });
@@ -201,7 +204,7 @@ function roomView() {
    "AI drivers",
    Array.from({ length: 13 }, (_, i) => i),
    m.bots,
- )}${select("pace", "AI pace", levels, levels[skill.indexOf(m.skill)])}${select("assist", "Driving aids", assists, m.assist)}${select("contact", "Car contact", ["On", "Ghosts"], m.contact ? "On" : "Ghosts")}</div>
+ )}${select("pace", "AI pace", levels, levels[skill.indexOf(m.skill)])}${select("assist", "Driving aids", assists, m.assist)}${select("contact", "Car contact", ["On", "Ghosts"], m.contact ? "On" : "Ghosts")}${select("ceremony", "Ceremony", ["On", "Off"], m.ceremony ? "On" : "Off")}</div>
  </div></section>
  <div class="actions">${btn("close", "Leave room")}<button class="${drivers[id].ready ? "secondary" : "primary"}" id="ready">${drivers[id].ready ? "Unready" : "Ready up"}</button>${id === 0 ? '<button class="primary" id="start" ' + (ready ? "" : "disabled") + ">Start race " + icon("arrow") + "</button>" : ""}</div></div>`,
   );
@@ -237,6 +240,7 @@ function roomView() {
           skill: skill[levels.indexOf($("pace").value)],
           weather: $("weather").value,
           assist: $("assist").value,
+          ceremony: $("ceremony").value === "On",
           contact: $("contact").value === "On",
         });
     });
@@ -305,6 +309,7 @@ async function connect(cmd: string) {
     current = m;
     net.names = current.drivers.map((d) => d.name);
     net.colors = current.drivers.map((d) => d.color);
+    net.ceremony = m.ceremony;
     net.assist = m.assist;
     if (m.start) {
       net.start = m.start - m.now + Date.now();

@@ -35,3 +35,7 @@ Fixed production delivery of the Three.js module and training worker. Checked bo
 ## Phase 7A · Independent policies
 
 Add two trained actors, Python PPO, a bounded local queue, comparison tables, worker inference, held-out laps and runtime parity checks.
+
+## Phase 7B · Race presentation
+
+Add an editable opening, reactive original audio, crowd events, podium animation, ceremony controls and timed scene captures.

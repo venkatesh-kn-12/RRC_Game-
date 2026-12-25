@@ -1,0 +1,195 @@
+{
+  "summary": {
+    "cinematic": {
+      "frames": 1181,
+      "p50": 16.7,
+      "p95": 16.8,
+      "draws": 120,
+      "tris": 43170,
+      "maps": 22,
+      "bins": [
+        684,
+        495,
+        1,
+        0,
+        1
+      ],
+      "scale": 1
+    },
+    "grid": {
+      "frames": 294,
+      "p50": 16.7,
+      "p95": 16.9,
+      "draws": 157,
+      "tris": 386678,
+      "maps": 30,
+      "bins": [
+        159,
+        131,
+        2,
+        1,
+        1
+      ],
+      "scale": 1
+    },
+    "race": {
+      "frames": 1947,
+      "p50": 16.7,
+      "p95": 16.9,
+      "draws": 161,
+      "tris": 386978,
+      "maps": 30,
+      "bins": [
+        1249,
+        687,
+        11,
+        0,
+        0
+      ],
+      "scale": 1
+    },
+    "finish": {
+      "frames": 201,
+      "p50": 16.7,
+      "p95": 16.8,
+      "draws": 114,
+      "tris": 372332,
+      "maps": 31,
+      "bins": [
+        138,
+        61,
+        2,
+        0,
+        0
+      ],
+      "scale": 1
+    },
+    "podium": {
+      "frames": 226,
+      "p50": 16.7,
+      "p95": 16.9,
+      "draws": 99,
+      "tris": 381040,
+      "maps": 31,
+      "bins": [
+        161,
+        64,
+        0,
+        1,
+        0
+      ],
+      "scale": 1
+    },
+    "replay": {
+      "frames": 155,
+      "p50": 16.7,
+      "p95": 16.9,
+      "draws": 153,
+      "tris": 66518,
+      "maps": 31,
+      "bins": [
+        113,
+        42,
+        0,
+        0,
+        0
+      ],
+      "scale": 1
+    },
+    "garage": {
+      "frames": 15,
+      "p50": 16.7,
+      "p95": 1166.57,
+      "draws": 58,
+      "tris": 14850,
+      "maps": 13,
+      "bins": [
+        8,
+        5,
+        0,
+        0,
+        2
+      ],
+      "scale": 1
+    }
+  },
+  "events": [
+    {
+      "name": "shot:bag",
+      "at": 485
+    },
+    {
+      "name": "shot:gloves",
+      "at": 3900.7999999970198
+    },
+    {
+      "name": "shot:visor",
+      "at": 6101
+    },
+    {
+      "name": "shot:walk",
+      "at": 8601.90000000596
+    },
+    {
+      "name": "shot:climb",
+      "at": 11901
+    },
+    {
+      "name": "shot:buckle",
+      "at": 14601
+    },
+    {
+      "name": "shot:breath",
+      "at": 16201.09999999404
+    },
+    {
+      "name": "shot:roll",
+      "at": 18201
+    },
+    {
+      "name": "music:start",
+      "at": 26707.70000000298
+    },
+    {
+      "name": "crowd:start",
+      "at": 26707.90000000596
+    },
+    {
+      "name": "crowd:settle",
+      "at": 30702.09999999404
+    },
+    {
+      "name": "crowd:pass",
+      "at": 34935.79999999702
+    },
+    {
+      "name": "crowd:settle",
+      "at": 38951.70000000298
+    },
+    {
+      "name": "crowd:battle",
+      "at": 43902.70000000298
+    },
+    {
+      "name": "crowd:settle",
+      "at": 47918.29999999702
+    },
+    {
+      "name": "crowd:wave",
+      "at": 57918.09999999404
+    },
+    {
+      "name": "crowd:grandstand",
+      "at": 58068.40000000596
+    },
+    {
+      "name": "finish",
+      "at": 59570
+    },
+    {
+      "name": "crowd:finish",
+      "at": 59601.79999999702
+    }
+  ],
+  "gpu": "WebKit WebGL"
+}

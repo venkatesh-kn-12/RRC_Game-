@@ -365,14 +365,18 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
   if (t.data.name === "Zandvoort") stands.scale.z = 0.77;
   const count = config.quality === "Low" ? 800 : 3200;
   const faces = paint("#ffffff", 0);
-  const cheer = { value: 0 };
+  const cheer = { value: 0 },
+    pulse = { value: 0 },
+    wave = { value: 0 };
   faces.onBeforeCompile = (s) => {
     s.uniforms.cheer = cheer;
+    s.uniforms.pulse = pulse;
+    s.uniforms.wave = wave;
     s.vertexShader =
-      "uniform float cheer;\n" +
+      "uniform float cheer,pulse,wave;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n transformed.y += 0.16*sin(cheer+instanceMatrix[3].x*8.)+0.1;",
+        "#include <begin_vertex>\n float column=instanceMatrix[3].x; float phase=mix(column*8.,column*.075,wave); transformed.y+=pulse*(.6+.5*sin(cheer+phase)); transformed.x+=smoothstep(.28,.56,position.y)*pulse*.4*sin(phase+cheer*.65);",
       );
   };
   const unit = new T.Group(),
@@ -392,7 +396,7 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
     const row = i % 16,
       col = Math.floor(i / 16);
     matrix.makeTranslation(
-      -92 + col * 0.95,
+      -92 + ((col * 73) % (count / 16)) * (3040 / count),
       0.88 + row * 0.47,
       -W - 9 - row * 0.94,
     );
@@ -521,5 +525,109 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
   );
   rain.visible = wet;
   scene.add(rain);
-  return { updateScenery, signals, line, crowd, cheer, rain, stands };
+  const cloth = box(stands, red, 0, 2, -W - 4, 1.35, 0.85, 0.04);
+  const marshal = new T.Group();
+  stands.add(marshal);
+  rod(marshal, red, [0, 0.1, 0], [0, 1.4, 0], 0.23);
+  box(marshal, lights, 0, 1.62, 0, 0.33, 0.35, 0.33);
+  marshal.position.set(0, 0, -W - 4);
+  rod(marshal, dark, [0, 1, 0], [0, 2.52, 0], 0.025);
+  const flags = new T.InstancedMesh(
+    new T.BoxGeometry(1.1, 0.66, 0.045),
+    faces.clone(),
+    28,
+  );
+  const bulbs = new T.InstancedMesh(
+    new T.SphereGeometry(0.115, 4, 3),
+    lights,
+    24,
+  );
+
+  const canopies = new T.InstancedMesh(
+    new T.ConeGeometry(0.67, 0.32, 6),
+    person,
+    wet ? 160 : 1,
+  );
+  const haze = new T.InstancedMesh(
+    new T.SphereGeometry(0.57, 5, 4),
+    new T.MeshBasicMaterial({
+      color: 0xff8466,
+      transparent: true,
+      opacity: 0.19,
+      depthWrite: false,
+    }),
+    20,
+  );
+  stands.add(flags, bulbs, canopies, haze);
+  for (let i = 0; i < 28; i++)
+    flags.setColorAt(i, new T.Color(i % 2 ? "#ff3546" : "#2bc9cb"));
+  for (let i = 0; i < 160 && wet; i++) {
+    canopies.setMatrixAt(
+      i,
+      matrix.makeTranslation(
+        -88 + (i % 40) * 4.6,
+        2.3 + Math.floor(i / 40) * 1.88,
+        -W - 9 - Math.floor(i / 40) * 3.76,
+      ),
+    );
+    canopies.setColorAt(i, new T.Color(i % 3 ? "#b3bfce" : "#dc3949"));
+  }
+  canopies.visible = wet;
+  function animateCrowd(time: number, state: string, scale: number) {
+    const fx = config.flashes && !config.lowMotion && config.quality !== "Low";
+    crowd.count = Math.round(
+      count * config.density * 0.01 * Math.max(0.5, scale),
+    );
+    crowd.count = Math.min(crowd.count, count);
+    flags.visible = config.density > 10;
+    bulbs.visible = fx && state === "photo";
+    haze.visible = fx && state === "celebrate";
+    const now = config.lowMotion ? 0 : time;
+    cloth.rotation.z = Math.sin(now * 5) * 0.5;
+    cloth.position.x = 0.56;
+    for (let i = 0; i < 28; i++) {
+      matrix.makeRotationZ(
+        Math.sin(i + now * (state === "flag" ? 6 : 2)) * 0.27,
+      );
+      matrix.setPosition(
+        -90 + i * 6.8,
+        2.66 + (i % 3) * 0.46,
+        -W - 9 - (i % 3),
+      );
+      flags.setMatrixAt(i, matrix);
+      if (i < 24 && bulbs.visible)
+        bulbs.setMatrixAt(
+          i,
+          matrix.makeTranslation(
+            -90 + i * 7.7,
+            1.8 + (i % 14) * 0.47,
+            -W - 8 - (i % 14),
+          ),
+        );
+      if (i < 20 && haze.visible)
+        haze.setMatrixAt(
+          i,
+          matrix.makeTranslation(
+            -55 + (i % 3) * 40 + Math.cos(i + now),
+            2 + ((i + now * 2) % 7),
+            -W - 11,
+          ),
+        );
+    }
+    flags.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    haze.instanceMatrix.needsUpdate = true;
+  }
+  return {
+    updateScenery,
+    signals,
+    line,
+    crowd,
+    cheer,
+    rain,
+    stands,
+    animateCrowd,
+    pulse,
+    wave,
+  };
 }

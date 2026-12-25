@@ -44,6 +44,7 @@ type Room = {
   cars: Car[];
   tick: number;
   skill: number;
+  ceremony: boolean;
   contact: boolean;
   assist: string;
 };
@@ -57,6 +58,7 @@ function update(room: Room) {
   room.drivers.forEach((d, id) => {
     send(d.socket, {
       code,
+      ceremony: room.ceremony,
       track,
       laps,
       weather,
@@ -136,6 +138,7 @@ export function rooms(server: Server) {
             room = {
               code,
               track,
+              ceremony: m.ceremony !== false,
               contact: m.contact !== false,
               assist: assists.includes(m.assist) ? m.assist : "Assisted",
               laps: Math.floor(bounded(m.laps, 1, 12)),
@@ -193,6 +196,7 @@ export function rooms(server: Server) {
               weather = ["Clear", "Sunset", "Rain", "Night"].includes(m.weather)
                 ? m.weather
                 : room.weather;
+            room.ceremony = m.ceremony !== false;
             room.track = track;
             room.weather = weather;
             room.bots = Math.floor(bounded(m.bots, 0, 12));

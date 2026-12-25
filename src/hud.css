@@ -349,3 +349,18 @@
     width: 35vw;
   }
 }
+
+.movie .subtitle {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #050509cc;
+  color: white;
+  padding: 0.6rem 1rem;
+  font-weight: 600;
+  border-radius: 0.4rem;
+}
+.movie .subtitle:empty {
+  display: none;
+}

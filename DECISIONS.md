@@ -26,3 +26,5 @@
 - Keep progress in a local guest profile with export and deletion. Add a driver guide, quality checks, container configuration and a client loading signal for shared race starts.
 
 - Retain offline experiments and the original import format for existing users. New independent actors use PyTorch, Stable-Baselines3 and the same TypeScript simulation. Evaluate at the Gym rate separately from the live 240 Hz server. Keep trusted checkpoints local and exchange only the bounded ONNX format.
+
+- Compose the score directly with Web Audio for beat scheduling and reactive mixing. Use rigid mesh segments parented to bones, instanced spectators and a vertex shader. Keep the real countdown authoritative. Camera flashes and flares require opt-in. Provide measurement only through the local measure query switch.

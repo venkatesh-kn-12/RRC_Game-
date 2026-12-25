@@ -52,7 +52,7 @@ function home() {
  <div class="heroBtns">${btn("launch", ["Start Race", "Start Trial", "Enter Lobby"][mode] + icon("arrow", 23), "primary")}${btn("setup", icon("tune") + "Race Setup")}</div></div></main>
  <section class="modes"><div class="rule"><i class="slashes"></i>Game mode</div><div class="modeRow">
  ${modes.map((m, i) => `<button data-go="mode${i}" class="mode ${i === mode ? "selected" : ""}" style="--image:url(/mode${i}.webp)" aria-pressed="${i === mode}">${icon(["flag", "watch", "users"][i], 28)}${mode === i ? '<i class="tick">' + icon("check", 16) + "</i>" : ""}<b>${m}</b><span>${["Race against AI drivers", "Beat your best lap", "Race with friends"][i]}</span></button>`).join("")}</div></section>
- <footer><div class="foothelp"><kbd>←</kbd><kbd>→</kbd><span>Switch mode</span><kbd>Enter</kbd><span>Select</span><kbd>Esc</kbd><span>Back</span></div>${btn("controls", icon("key", 22) + "Controls", "")}</footer></div>`;
+ <footer><div class="foothelp"><kbd>←</kbd><kbd>→</kbd><span>Switch mode</span><kbd>Enter</kbd><span>Select</span><kbd>Esc</kbd><span>Back</span></div>${mode !== 2 ? btn("introAgain", "Watch intro", "") : ""}${btn("controls", icon("key", 22) + "Controls", "")}</footer></div>`;
 }
 export function field(
   key: string,
@@ -92,6 +92,9 @@ function setup() {
       field("camera", "Starting view", ["Chase", "Driver", "Top"]) +
       field("line", "Racing line") +
       field("intro", "Pre-race cinematic") +
+      field("once", "Skip after first viewing") +
+      field("ceremony", "Podium ceremony") +
+      field("burnout", "Victory burnout") +
       '<div class="actions">' +
       btn("tune", "Car setup") +
       btn("close", "Done", "primary") +
@@ -154,7 +157,14 @@ function tuning() {
 function settings() {
   popup(
     "Settings",
-    field("volume", "Volume", [0, 100, 1]) +
+    field("volume", "Master volume", [0, 100, 1]) +
+      field("music", "Music", [0, 100, 1]) +
+      field("engine", "Engine", [0, 100, 1]) +
+      field("effects", "Effects", [0, 100, 1]) +
+      field("crowd", "Spectators", [0, 100, 1]) +
+      field("quiet", "Reduced audio") +
+      field("density", "Crowd density", [0, 100, 5]) +
+      field("flashes", "Camera flashes and flares") +
       field("quality", "Graphics", ["Low", "Medium", "High"]) +
       field("auto", "Auto quality") +
       field("lowMotion", "Reduced motion") +
@@ -300,6 +310,10 @@ export async function go(action: string) {
     else if (page === "Garage") garage();
     else if (page === "Circuits") circuits();
     return;
+  }
+  if (action === "introAgain") {
+    sessionStorage.apexWatchIntro = "1";
+    return go("launch");
   }
   if (action === "sound") {
     cfg.mute = !cfg.mute;

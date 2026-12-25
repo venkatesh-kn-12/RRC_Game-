@@ -1,3 +1,5 @@
+import { recorder } from "./capture";
+import { CrowdEvents, amplitude } from "./events";
 import { textureBudget } from "./budget";
 import * as T from "three";
 import { WebDriver } from "./inference";
@@ -92,6 +94,8 @@ export function start(page: string, mode: number) {
   generator.dispose();
   let raf = 0,
     loadingFrames = 0;
+  const capture = recorder(renderer, scene, room),
+    audience = new CrowdEvents();
   const duel = !online && !sandbox && !garage && session.opponent,
     watch = online ? net.model : session.watch;
   session.watch = session.opponent = undefined;
@@ -127,6 +131,8 @@ export function start(page: string, mode: number) {
     cancelAnimationFrame(raf);
     abort.abort();
     audio.update();
+    audio.score?.set("menu");
+    audio.spatial(1000, 0, 0, 0, 0);
     if (duel) net.names = [];
     if (online) net.leave();
     for (const world of [scene, room])
@@ -200,6 +206,7 @@ export function start(page: string, mode: number) {
         innerHeight,
       );
       renderer.render(room, camera);
+      capture.frame("garage", now, scale);
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
@@ -278,7 +285,14 @@ export function start(page: string, mode: number) {
     paused = false,
     finished = false,
     replay = false;
-  let intro = !online && !sandbox && cfg.intro && !cfg.lowMotion,
+  const again = sessionStorage.apexWatchIntro === "1";
+  sessionStorage.removeItem("apexWatchIntro");
+  const ceremony = online ? net.ceremony : cfg.ceremony;
+  let intro =
+      !online &&
+      !sandbox &&
+      !cfg.lowMotion &&
+      (again || (cfg.intro && (!cfg.once || !localStorage.apexSeen))),
     filmTime = 0,
     count = sandbox ? 0 : 5.15,
     elapsed = 0;
@@ -288,11 +302,16 @@ export function start(page: string, mode: number) {
     const show = vehicle(cfg.team);
     show.paintwork.color.copy(hero.paintwork.color);
     room.add(show.g);
-    sceneFilm = cinematic(room, camera, show, 0);
+    sceneFilm = cinematic(room, camera, show, t, capture.event);
+    void renderer.compileAsync(scene, camera).catch(() => {});
   }
   const input = neutral(),
     controls = new Map([[player, input]]),
     held = new Set<string>();
+  let cinematicLaunch = false,
+    lastLap = 0,
+    closeTime = 0,
+    retired = false;
   let caption = "",
     until = 0,
     nextCaption = 0,
@@ -334,6 +353,11 @@ export function start(page: string, mode: number) {
   }
   function pause() {
     if (intro) {
+      if (filmTime >= 19.8) {
+        cinematicLaunch = true;
+        localStorage.apexSeen = "1";
+        view = 0;
+      }
       intro = false;
       filmTime = 20;
       app.querySelector(".movie")?.remove();
@@ -355,11 +379,21 @@ export function start(page: string, mode: number) {
         laps +
         '</p><div class="actions"><button class="primary" id="resume">Resume</button>' +
         (!online ? btn("launch", "Restart") : "") +
+        (!online && !sandbox && !trial
+          ? '<button class="secondary" id="retire">Retire</button>'
+          : "") +
         btn("Race", "Exit race") +
         "</div>",
       false,
     );
     modal.querySelector<HTMLElement>("#resume")!.onclick = resume;
+    const retire = modal.querySelector<HTMLElement>("#retire");
+    if (retire)
+      retire.onclick = () => {
+        retired = true;
+        resume();
+        results();
+      };
   }
   function resume() {
     paused = false;
@@ -401,7 +435,7 @@ export function start(page: string, mode: number) {
       .querySelector(".hud")!
       .insertAdjacentHTML(
         "afterend",
-        '<div class="movie"><h2></h2></div><button class="skip secondary">Skip  ·  Space</button>',
+        '<div class="movie"><h2></h2><span class="subtitle"></span></div><button class="skip secondary">Skip  ·  Space</button>',
       );
     app.querySelector<HTMLElement>(".skip")!.onclick = pause;
   }
@@ -511,23 +545,31 @@ export function start(page: string, mode: number) {
     finished = true;
     finishTime = elapsed;
     say("🏁  Chequered flag  ·  P" + place, 3);
-    const title = trial
-      ? "Trial complete"
-      : place === 1
-        ? "Victory"
-        : "Finished P" + place;
+    capture.event(retired ? "retirement" : "finish");
+    audio.score?.cue(place === 1 && !retired ? "finish" : "best");
+    const title = retired
+      ? "Retired"
+      : trial
+        ? "Trial complete"
+        : place === 1
+          ? "Victory"
+          : "Finished P" + place;
     $("result").innerHTML =
       '<div class="tag"><i class="slashes"></i>' +
       esc(t.data.name) +
       "</div><h2>" +
       title +
       "</h2><p>" +
-      (trial
-        ? "Personal best · " +
-          formatTime(Math.min(me.laps[0], ghostData?.time || Infinity))
-        : place === 1
-          ? "“We found the pace when it mattered.”"
-          : "“I’ll take another look at the braking points.”") +
+      (retired
+        ? "Returned to the garage. Review the last sector."
+        : trial
+          ? "Personal best · " +
+            formatTime(Math.min(me.laps[0], ghostData?.time || Infinity))
+          : place === 1
+            ? "“We found the pace when it mattered.”"
+            : place < 4
+              ? "“We made the podium together.”"
+              : "“I’ll take another look at the braking points.”") +
       "</p>" +
       order
         .slice(0, 5)
@@ -586,16 +628,17 @@ export function start(page: string, mode: number) {
       a.download = "ApexLab.png";
       a.click();
     };
-    showPodium = celebration(
-      scene,
-      new V(me.x, 14, me.z),
-      order
-        .slice(0, 3)
-        .map((c) =>
-          c === me ? cfg.color || teams[cfg.team][1] : teams[c.id % 6][1],
-        ),
-      place,
-    );
+    if (ceremony && !retired)
+      showPodium = celebration(
+        scene,
+        new V(me.x, 14, me.z),
+        order
+          .slice(0, 3)
+          .map((c) =>
+            c === me ? cfg.color || teams[cfg.team][1] : teams[c.id % 6][1],
+          ),
+        place,
+      );
   }
   function sim(dt: number) {
     drive();
@@ -779,23 +822,30 @@ export function start(page: string, mode: number) {
     $("hud").hidden = intro;
     if (intro) {
       filmTime += dt;
-      sceneFilm!(filmTime);
+      const shot = sceneFilm!(filmTime);
+      app.querySelector(".subtitle")!.textContent = cfg.captions
+        ? shot.cue
+        : "";
       app.querySelector(".movie h2")!.textContent =
         filmTime > 16 ? "APEXLAB" : "";
       renderer.render(room, camera);
-      if (filmTime > 19) pause();
+      capture.frame("cinematic", now, scale);
+      if (filmTime >= 19.8) pause();
       raf = requestAnimationFrame(render);
       return;
     }
     if (!finished) sim(dt);
     const since = elapsed - finishTime,
-      podium = finished && since > 3.4 && !replay;
+      podium =
+        finished &&
+        since > (cfg.lowMotion || retired || !ceremony ? 0.15 : 3.4) &&
+        !replay;
     if (finished) playingTime += dt;
     $("result").hidden = !podium;
-    if (podium) {
+    if (podium && showPodium) {
       camera.fov = 43;
       camera.updateProjectionMatrix();
-      showPodium!(since, camera);
+      showPodium(since, camera);
     } else {
       const frame = replay
         ? snaps[Math.max(0, snaps.length - 180) + Math.floor(playingTime * 15)]
@@ -803,7 +853,19 @@ export function start(page: string, mode: number) {
       if (replay && (!frame || playingTime >= 12)) replay = false;
       cars.forEach((c, i) => {
         const model = models[i];
-        const pose = frame ? { ...c, ...frame[i] } : c;
+        const pose = frame
+          ? { ...c, ...frame[i] }
+          : finished && !cfg.lowMotion && !retired
+            ? { ...c }
+            : c;
+        if (finished && !frame && !cfg.lowMotion && !retired) {
+          const a = Math.min(1, since / 3.4);
+          pose.s = c.s + Math.min(60, c.u * 1.7) * (2 * a - a * a);
+          pose.d = c.d * (1 - a) + a * (i === player ? 2 : -2);
+          Object.assign(pose, t.at(pose.s, pose.d));
+          if (cfg.burnout && place === 1 && i === player)
+            pose.yaw += Math.PI * 2 * a;
+        }
         model.g.visible =
           i === player || Math.hypot(c.x - me.x, c.z - me.z) < 275;
         if (model.g.visible) {
@@ -834,7 +896,27 @@ export function start(page: string, mode: number) {
           ghost.g.rotation.x = t.bank(f.s);
         }
       }
-      cameraAt(frame?.[player] || me, dt, finished);
+      cameraAt(
+        frame?.[player] ||
+          (finished && !cfg.lowMotion && !retired
+            ? {
+                ...me,
+                ...t.at(
+                  me.s +
+                    Math.min(60, me.u * 1.7) *
+                      (2 * clamp(since / 3.4, 0, 1) -
+                        clamp(since / 3.4, 0, 1) ** 2),
+                ),
+              }
+            : me),
+        dt,
+        finished,
+      );
+      if (cinematicLaunch && !finished && me.tick < hz * 1.6) {
+        const k = clamp(count / 5.15 + (0.28 - (me.tick / hz) * 0.175), 0, 1);
+        camera.position.y += 3.3 * k;
+        camera.lookAt(me.x, models[player].g.position.y + 0.65, me.z);
+      }
     }
     camera.updateMatrixWorld();
     cars.forEach((c, i) => {
@@ -868,7 +950,11 @@ export function start(page: string, mode: number) {
     if (lastLight !== light) {
       audio.click(light ? 540 : 1010, 0.32);
       lastLight = light;
-      if (!light) say("GO!", 1.1);
+      if (!light) {
+        say(cinematicLaunch ? "APEXLAB · GO!" : "GO!", 1.1);
+        audio.score?.cue("start");
+        capture.event("music:start");
+      }
     }
     world.signals.forEach((m, i) => {
       m.color.set(i < light ? "#ff2014" : "#370709");
@@ -880,6 +966,58 @@ export function start(page: string, mode: number) {
       0,
       1 - Math.abs(mod(me.s + t.length / 2, t.length) - t.length / 2) / 150,
     );
+    let nearest = 1000,
+      side = 0,
+      closing = 0,
+      otherRPM = 0;
+    for (const b of cars)
+      if (b !== me) {
+        const dist = Math.hypot(me.x - b.x, me.z - b.z);
+        if (dist < nearest) {
+          nearest = dist;
+          side = b.d - me.d;
+          otherRPM = b.rpm;
+          closing = (me.u - b.u) * Math.sign(b.s - me.s);
+        }
+      }
+    if (nearest < 12 && me.u > 8) closeTime = elapsed + 1;
+    audio.spatial(
+      nearest,
+      side,
+      closing,
+      otherRPM,
+      tunnel ? 0.24 : crowd * 0.09,
+    );
+    audio.score?.set(
+      podium
+        ? "podium"
+        : me.lap === laps - 1 && count === 0
+          ? "final"
+          : closeTime > elapsed
+            ? "tense"
+            : "calm",
+    );
+    if (me.lap > lastLap) {
+      lastLap = me.lap;
+      if (me.laps.at(-1) === Math.min(...me.laps)) audio.score?.cue("best");
+    }
+    const change = audience.step(
+      elapsed,
+      count,
+      me.lap,
+      laps,
+      crowd > 0.42,
+      nearest < 12 && me.u > 8,
+      me.hit > 0.5,
+      finished,
+    );
+    if (change) {
+      capture.event("crowd:" + change);
+      if (change === "impact") audio.score?.cue(change);
+    }
+    world.pulse.value = cfg.lowMotion ? 0 : amplitude[audience.state];
+    world.wave.value = audience.state === "wave" ? 1 : 0;
+    world.animateCrowd(elapsed, audience.state, scale);
     world.cheer.value = cfg.lowMotion
       ? 0
       : elapsed * (finished ? 14 : 5 + crowd * 3);
@@ -907,6 +1045,21 @@ export function start(page: string, mode: number) {
     }
     if (elapsed - lastHud > 0.066 || lastHud < 0) {
       const { change } = update(view, lab, auto);
+      if (change && count === 0 && !finished) {
+        audience.step(
+          elapsed,
+          count,
+          me.lap,
+          laps,
+          crowd > 0.42,
+          nearest < 12,
+          me.hit > 0.5,
+          false,
+          true,
+        );
+        capture.event("crowd:pass");
+        closeTime = elapsed + 3;
+      }
       for (const cls of ["tower", "dash", "lap", "map", "raceBar", "touch"])
         $(cls).hidden = finished || (cls === "tower" && lab);
       if (view === 1) $("dash").hidden = true;
@@ -963,7 +1116,7 @@ export function start(page: string, mode: number) {
       finished ? 0 : count ? 3600 + input.gas * 4600 : me.rpm,
       finished ? 0 : me.u,
       sliding ? 0.55 : 0,
-      finished ? 0.75 : crowd * 0.35,
+      finished ? 0.75 : crowd * (0.29 + Math.abs(amplitude[audience.state])),
       view === 1,
     );
     if (view === 1 && !finished && frames % 3 === 0) {
@@ -999,6 +1152,19 @@ export function start(page: string, mode: number) {
       if (pending) gl.beginQuery(ext.TIME_ELAPSED_EXT, pending);
     }
     renderer.render(scene, camera);
+    capture.frame(
+      podium
+        ? "podium"
+        : replay
+          ? "replay"
+          : finished
+            ? "finish"
+            : count > 0
+              ? "grid"
+              : "race",
+      now,
+      scale,
+    );
     if (online && ++loadingFrames === 2) net.loaded();
     if (measure && pending) gl.endQuery(ext.TIME_ELAPSED_EXT);
     frames++;
