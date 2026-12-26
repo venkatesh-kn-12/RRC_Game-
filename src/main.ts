@@ -175,6 +175,7 @@ function settings() {
       field("eye", "Eye height (cm)", [-6, 12, 1]) +
       field("fov", "Horizontal FOV", [35, 120, 1]) +
       '<div class="actions">' +
+      '<a class="secondary" href="/?benchmark">Benchmark</a><a class="secondary" href="/controllers.html">Test devices</a>' +
       btn("fov", "Calibrate FOV") +
       btn("controls", "Controls") +
       btn("close", "Done", "primary") +
@@ -532,7 +533,9 @@ document.addEventListener("keydown", (e) => {
 style();
 home();
 const invite = new URLSearchParams(location.search).get("room");
-if (invite && /^[A-F0-9]{6}$/i.test(invite)) {
+if (new URLSearchParams(location.search).has("benchmark"))
+  import("./benchmark").then((m) => m.benchmark());
+else if (invite && /^[A-F0-9]{6}$/i.test(invite)) {
   mode = 2;
   home();
   history.replaceState(null, "", location.pathname);

@@ -82,7 +82,11 @@ function update(room: Room) {
 function bounded(x: unknown, min: number, max: number) {
   return typeof x === "number" && Number.isFinite(x) ? clamp(x, min, max) : min;
 }
-export function rooms(server: Server) {
+export type RoomProbe = {
+  tick(ms: number, steps: number): void;
+  record(accepted: boolean, car: Car, replica: Car): void;
+};
+export function rooms(server: Server, probe?: RoomProbe) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 240000 });
   const rankings = new Standings();
   const active = new Map<string, Room>();
@@ -264,6 +268,8 @@ export function rooms(server: Server) {
   let frame = 0;
   const timer = setInterval(() => {
     const now = Date.now();
+    const begin = probe && performance.now();
+    let steps = 0;
     frame++;
     for (const [code, r] of active) {
       const expired = (d: Driver) => !!d.away && now - d.away > 20000;
@@ -280,6 +286,8 @@ export function rooms(server: Server) {
         }
         continue;
       }
+      if (r.drivers.every((d) => d.away) && r.cars.every((c) => c.done))
+        continue;
       const max = Math.min(r.tick + 24, Math.floor((now - r.start) * 0.24));
       const controls = new Map(r.drivers.map((d, i) => [i, d.input]));
       const setup = {
@@ -332,7 +340,7 @@ export function rooms(server: Server) {
         advance(r.cars, r.t, setup, controls, r.laps, r.skill, r.contact);
         r.drivers.forEach((d, i) => {
           if (d.replica && r.cars[i].done) {
-            rankings.record(
+            const accepted = rankings.record(
               r.track,
               r.cars[i],
               d.replica,
@@ -347,10 +355,12 @@ export function rooms(server: Server) {
               r.weather,
               r.assist,
             );
+            probe?.record(accepted, r.cars[i], d.replica);
             d.replica = undefined;
           }
         });
         r.tick++;
+        steps++;
       }
       if (frame % 3 === 0) {
         const cars = r.cars.map(
@@ -411,6 +421,7 @@ export function rooms(server: Server) {
         });
       }
     }
+    if (begin !== undefined) probe?.tick(performance.now() - begin, steps);
   }, 1000 / 60);
   server.on("close", () => {
     for (const r of active.values())

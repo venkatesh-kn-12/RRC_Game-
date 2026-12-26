@@ -30,3 +30,10 @@
 - Compose the score directly with Web Audio for beat scheduling and reactive mixing. Use rigid mesh segments parented to bones, instanced spectators and a vertex shader. Keep the real countdown authoritative. Camera flashes and flares require opt-in. Provide measurement only through the local measure query switch.
 
 - Use a dedicated extension window to own the worker and its stop controls. Require explicit origin confirmation before injection. Limit the adapter to opt-in local pages and document synthetic input limitations.
+
+- Compare the entire serialized vehicle at 60 checkpoints across three circuits. Keep pilot inputs and the 240 Hz transition identical between engines. Preserve the Chromium PDF export test and additionally inspect the rendered print layout across engines. Continue silently when Web Audio is unavailable.
+- Treat injected packet loss as dropped application input or snapshot messages on loopback. Keep connection and join messages reliable. Separate forecast error from server replica agreement. Sample the combined test process including the clients. Avoid spending physics steps on an entirely disconnected, completed field during its reconnection grace period.
+- Keep the shared lazy Three.js module intact so geometry and shader code is shared across driving and the garage. Precompress production assets at build time and verify the actual response bytes. Load the benchmark only on request, collect device identifiers only in test modes, and let the user export locally.
+
+- Keep assistance local to neural duel seats. The default is zero. Optional pilot input is mixed in action space before the automatic gearbox. Room records, imitation samples, evaluation, extension runs and cross-runtime parity use the independent policy.
+- Use separate presentation and simulation clocks. Long frame intervals can advance the opening or countdown by up to 750 ms. The 120 ms per-frame catch-up ceiling for physics remains in place. Reuse the resolution tuner while the opening garage is visible.

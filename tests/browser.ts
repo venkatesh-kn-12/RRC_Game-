@@ -1,14 +1,11 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { grid, step } from "../sim/physics";
 import { Circuit, tracks } from "../sim/tracks";
 const url = process.env.APEX_URL || "http://localhost:5173";
 mkdirSync("artifacts", { recursive: true });
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || "chrome",
-  args: ["--enable-unsafe-swiftshader"],
-});
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

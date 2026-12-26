@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Episode, rewardTerms, road } from "../sim/neural";
+import { assistedAction, Episode, rewardTerms, road } from "../sim/neural";
 import { inspect, normalize, validatePair } from "../sim/graph";
 import { DriverWorker } from "../server/driver";
 const meta = JSON.parse(readFileSync("public/models/multi.json", "utf8")),
@@ -49,4 +49,10 @@ test("Node actor worker obeys a per-step deadline", async () => {
   } finally {
     worker.close();
   }
+});
+
+test("Optional duel assistance blends signed pedals and steering only when enabled", () => {
+  const teacher = { gas: 0, brake: 1, steer: -0.5 };
+  assert.deepEqual(assistedAction([0.5, 1], teacher, 0), [0.5, 1]);
+  assert.deepEqual(assistedAction([0.5, 1], teacher, 0.25), [0.25, 0.5]);
 });

@@ -15,12 +15,22 @@ export class Sound {
   osc: OscillatorNode[] = [];
   filter?: BiquadFilterNode;
   unlock() {
+    if (
+      typeof AudioContext === "undefined" ||
+      !AudioContext.prototype.createStereoPanner
+    )
+      return;
     if (this.ctx) {
       if (this.ctx.state === "suspended") this.ctx.resume();
       return;
     }
-    const ctx = new AudioContext(),
-      master = ctx.createGain();
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext();
+    } catch {
+      return;
+    }
+    const master = ctx.createGain();
     this.ctx = ctx;
     this.master = master;
     master.connect(ctx.destination);

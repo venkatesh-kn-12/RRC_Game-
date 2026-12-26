@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import assert from "node:assert/strict";
 import { DriverWorker } from "../server/driver";
 import { Episode, road } from "../sim/neural";
@@ -11,9 +11,7 @@ const net = await validatePair(
   read("public/models/multi.json"),
 );
 const server = new DriverWorker(net);
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || "chrome",
-});
+const browser = await launch();
 const diff = (rows: number[][]) =>
   Math.max(
     ...rows.map((v, i) =>

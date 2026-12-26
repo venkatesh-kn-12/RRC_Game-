@@ -1,0 +1,152 @@
+[
+  {
+    "asset": "academy-CQqHBbeg.js",
+    "bytes": 13055,
+    "gzip": 5964
+  },
+  {
+    "asset": "academy-kMnIoCVv.css",
+    "bytes": 3114,
+    "gzip": 1254
+  },
+  {
+    "asset": "adapterPage-BTGzDJHS.js",
+    "bytes": 2439,
+    "gzip": 1193
+  },
+  {
+    "asset": "adapterPage-z8ILFnu6.css",
+    "bytes": 648,
+    "gzip": 411
+  },
+  {
+    "asset": "benchmark-1qOFZJ3d.js",
+    "bytes": 4577,
+    "gzip": 2391
+  },
+  {
+    "asset": "benchmark-C-nH_UQb.css",
+    "bytes": 1063,
+    "gzip": 583
+  },
+  {
+    "asset": "editor-Ci8D91H6.js",
+    "bytes": 3760,
+    "gzip": 1821
+  },
+  {
+    "asset": "graph-eBBRpMEQ.js",
+    "bytes": 3916,
+    "gzip": 1963
+  },
+  {
+    "asset": "index-BJ9mzQMn.js",
+    "bytes": 25891,
+    "gzip": 11418
+  },
+  {
+    "asset": "index-CHs_4qMh.css",
+    "bytes": 13268,
+    "gzip": 4352
+  },
+  {
+    "asset": "inference-cCAUxg63.js",
+    "bytes": 906,
+    "gzip": 547
+  },
+  {
+    "asset": "learn-BxSTOzei.js",
+    "bytes": 3115,
+    "gzip": 1773
+  },
+  {
+    "asset": "lobby-cGdx8Kfd.js",
+    "bytes": 7654,
+    "gzip": 3497
+  },
+  {
+    "asset": "lobby-M5PG1MGD.css",
+    "bytes": 2867,
+    "gzip": 1131
+  },
+  {
+    "asset": "models-CwCjSiLJ.js",
+    "bytes": 3610,
+    "gzip": 1788
+  },
+  {
+    "asset": "neural-Dz67zTRM.js",
+    "bytes": 2120,
+    "gzip": 1190
+  },
+  {
+    "asset": "neural.worker-DSed4Jze.js",
+    "bytes": 51991,
+    "gzip": 17408
+  },
+  {
+    "asset": "ort-wasm-simd-threaded-xRxoZKkW.mjs",
+    "bytes": 20856,
+    "gzip": 8426
+  },
+  {
+    "asset": "ort-wasm-simd-threaded-_SXXjhZY.wasm",
+    "bytes": 11210254,
+    "gzip": 2892500
+  },
+  {
+    "asset": "physics-C3b27AEs.js",
+    "bytes": 100931,
+    "gzip": 42151
+  },
+  {
+    "asset": "race-DjbsM9L4.css",
+    "bytes": 5897,
+    "gzip": 2133
+  },
+  {
+    "asset": "race-PsI9xzO3.js",
+    "bytes": 66170,
+    "gzip": 29251
+  },
+  {
+    "asset": "rc-CqAqsMxB.css",
+    "bytes": 600,
+    "gzip": 353
+  },
+  {
+    "asset": "rc-CRNMD6Mq.js",
+    "bytes": 13799,
+    "gzip": 6834
+  },
+  {
+    "asset": "records-SefHYdUB.js",
+    "bytes": 3400,
+    "gzip": 1695
+  },
+  {
+    "asset": "three.module-B7NJXBUA.js",
+    "bytes": 523783,
+    "gzip": 132613
+  },
+  {
+    "asset": "trainer.worker-BW2UusYz.js",
+    "bytes": 107949,
+    "gzip": 45496
+  },
+  {
+    "asset": "training-BKtUM825.css",
+    "bytes": 963,
+    "gzip": 512
+  },
+  {
+    "asset": "training-BQcbFiMj.css",
+    "bytes": 845,
+    "gzip": 464
+  },
+  {
+    "asset": "training-hW4u7xkr.js",
+    "bytes": 14189,
+    "gzip": 6254
+  }
+]

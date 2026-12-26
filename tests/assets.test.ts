@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assetType } from "../server/assets";
+import { assetType, acceptsGzip } from "../server/assets";
 
 test("the production server accepts Vite module and worker filenames", () => {
   for (const file of [
@@ -27,4 +27,19 @@ test("production assets reject empty segments, nested paths and unknown types", 
   ]) {
     assert.equal(assetType(file), undefined, file);
   }
+});
+
+test("Compressed transfer respects the requested encodings", () => {
+  for (const value of ["gzip", "br, GZIP; q=0.3", "*;q=1"])
+    assert.ok(acceptsGzip(value));
+  for (const value of [
+    "br",
+    "",
+    "gzip;q=0, *",
+    "gzip;q=0.00",
+    "xgzip",
+    "*;q=0",
+  ])
+    assert.ok(!acceptsGzip(value));
+  assert.equal(assetType("assets/a.js.gz"), undefined);
 });

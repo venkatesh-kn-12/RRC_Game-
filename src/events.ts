@@ -71,3 +71,12 @@ export const amplitude = {
   celebrate: 0.39,
   wave: 0.32,
 };
+
+// Let the film and countdown follow wall time even below eight frames per second.
+// Cap tab-resume jumps so the shortest shot is still visited.
+export function frameIntervals(previous: number, now: number) {
+  const presentation = previous
+    ? Math.min(0.75, Math.max(0, (now - previous) / 1000))
+    : 0;
+  return { presentation, simulation: Math.min(0.12, presentation) };
+}

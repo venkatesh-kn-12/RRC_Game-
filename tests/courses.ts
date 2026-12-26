@@ -1,12 +1,9 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { tracks } from "../sim/tracks";
 const url = process.env.APEX_URL || "http://localhost:5173";
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || "chrome",
-  args: ["--enable-unsafe-swiftshader"],
-});
+const browser = await launch();
 mkdirSync("artifacts", { recursive: true });
 try {
   for (const [name, weather] of [

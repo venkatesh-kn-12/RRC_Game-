@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import shots from "../src/opening.json";
-import { CrowdEvents } from "../src/events";
+import { CrowdEvents, frameIntervals } from "../src/events";
 test("Opening timeline has continuous shots and a live countdown", () => {
   assert.ok(shots.length >= 8);
   for (const [i, s] of shots.entries()) {
@@ -23,4 +23,16 @@ test("Crowd transitions respond to events and respect the final flag", () => {
   assert.equal(step(28), "wave");
   assert.equal(step(34, true), "finish");
   assert.equal(step(35, true), "");
+});
+
+test("A three FPS renderer keeps the film in real time and retains the simulation cap", () => {
+  let elapsed = 0;
+  for (let i = 1; i <= 60; i++) {
+    const { presentation, simulation } = frameIntervals(i * 333, (i + 1) * 333);
+    elapsed += presentation;
+    assert.equal(simulation, 0.12);
+  }
+  assert.ok(elapsed >= 19.8 && elapsed <= 20);
+  assert.equal(frameIntervals(1, 60001).presentation, 0.75);
+  assert.equal(frameIntervals(0, 9999).presentation, 0);
 });

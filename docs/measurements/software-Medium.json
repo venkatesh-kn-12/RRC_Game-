@@ -1,0 +1,252 @@
+{
+  "summary": {
+    "cinematic": {
+      "frames": 75,
+      "p50": 250,
+      "p95": 633.3,
+      "draws": 120,
+      "tris": 43170,
+      "maps": 30,
+      "bins": [
+        1,
+        2,
+        1,
+        0,
+        71
+      ],
+      "startScale": 1,
+      "scale": 0.62,
+      "scales": [
+        {
+          "frame": 0,
+          "scale": 1
+        },
+        {
+          "frame": 2,
+          "scale": 0.82
+        },
+        {
+          "frame": 8,
+          "scale": 0.6723999999999999
+        },
+        {
+          "frame": 21,
+          "scale": 0.62
+        }
+      ]
+    },
+    "grid": {
+      "frames": 12,
+      "p50": 433.5,
+      "p95": 2383.3,
+      "draws": 157,
+      "tris": 265078,
+      "maps": 30,
+      "bins": [
+        1,
+        0,
+        0,
+        1,
+        10
+      ],
+      "startScale": 0.62,
+      "scale": 0.62,
+      "scales": [
+        {
+          "frame": 0,
+          "scale": 0.62
+        }
+      ]
+    },
+    "race": {
+      "frames": 274,
+      "p50": 283.4,
+      "p95": 533.4,
+      "draws": 161,
+      "tris": 265378,
+      "maps": 30,
+      "bins": [
+        0,
+        0,
+        1,
+        0,
+        273
+      ],
+      "startScale": 0.62,
+      "scale": 0.62,
+      "scales": [
+        {
+          "frame": 0,
+          "scale": 0.62
+        }
+      ]
+    },
+    "finish": {
+      "frames": 30,
+      "p50": 416.7,
+      "p95": 516.7,
+      "draws": 118,
+      "tris": 254404,
+      "maps": 31,
+      "bins": [
+        0,
+        1,
+        0,
+        0,
+        29
+      ],
+      "startScale": 0.62,
+      "scale": 0.62,
+      "scales": [
+        {
+          "frame": 0,
+          "scale": 0.62
+        }
+      ]
+    },
+    "podium": {
+      "frames": 22,
+      "p50": 383.3,
+      "p95": 716.6,
+      "draws": 100,
+      "tris": 259444,
+      "maps": 31,
+      "bins": [
+        0,
+        1,
+        0,
+        2,
+        19
+      ],
+      "startScale": 0.62,
+      "scale": 0.62,
+      "scales": [
+        {
+          "frame": 0,
+          "scale": 0.62
+        }
+      ]
+    },
+    "replay": {
+      "frames": 6,
+      "p50": 366.7,
+      "p95": 399.9,
+      "draws": 158,
+      "tris": 67116,
+      "maps": 31,
+      "bins": [
+        0,
+        0,
+        0,
+        0,
+        6
+      ],
+      "startScale": 0.62,
+      "scale": 0.62,
+      "scales": [
+        {
+          "frame": 0,
+          "scale": 0.62
+        }
+      ]
+    },
+    "garage": {
+      "frames": 16,
+      "p50": 266.7,
+      "p95": 2742.67,
+      "draws": 57,
+      "tris": 14838,
+      "maps": 13,
+      "bins": [
+        1,
+        0,
+        0,
+        0,
+        15
+      ],
+      "startScale": 1,
+      "scale": 1,
+      "scales": [
+        {
+          "frame": 0,
+          "scale": 1
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "name": "shot:bag",
+      "at": 1896.5
+    },
+    {
+      "name": "shot:gloves",
+      "at": 5856.199999988079
+    },
+    {
+      "name": "shot:visor",
+      "at": 7881.4000000059605
+    },
+    {
+      "name": "shot:walk",
+      "at": 10386.90000000596
+    },
+    {
+      "name": "shot:climb",
+      "at": 13546.59999999404
+    },
+    {
+      "name": "shot:buckle",
+      "at": 16531.59999999404
+    },
+    {
+      "name": "shot:breath",
+      "at": 17923.30000001192
+    },
+    {
+      "name": "shot:roll",
+      "at": 19935.5
+    },
+    {
+      "name": "music:start",
+      "at": 30770
+    },
+    {
+      "name": "crowd:start",
+      "at": 30770.19999998808
+    },
+    {
+      "name": "crowd:settle",
+      "at": 46571.30000001192
+    },
+    {
+      "name": "crowd:pass",
+      "at": 57544.5
+    },
+    {
+      "name": "crowd:settle",
+      "at": 67041.19999998808
+    },
+    {
+      "name": "crowd:battle",
+      "at": 80933.40000000596
+    },
+    {
+      "name": "crowd:settle",
+      "at": 89666.69999998808
+    },
+    {
+      "name": "crowd:grandstand",
+      "at": 119782.90000000596
+    },
+    {
+      "name": "finish",
+      "at": 125581.59999999404
+    },
+    {
+      "name": "crowd:finish",
+      "at": 126874.19999998808
+    }
+  ],
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+}

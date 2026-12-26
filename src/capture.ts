@@ -11,7 +11,10 @@ export type Sample = {
 export function recorder(renderer: WebGLRenderer, scene: Scene, room: Scene) {
   const samples: Record<string, Sample[]> = {},
     events: { name: string; at: number }[] = [];
-  const enabled = new URLSearchParams(location.search).has("measure");
+  const query = new URLSearchParams(location.search),
+    enabled = query.has("measure") || query.has("benchmark");
+  const gl = renderer.getContext();
+  const debug = enabled ? gl.getExtension("WEBGL_debug_renderer_info") : null;
   const start = performance.now();
   let last = 0;
   const event = (name: string) => {
@@ -24,7 +27,7 @@ export function recorder(renderer: WebGLRenderer, scene: Scene, room: Scene) {
         samples,
         events,
         quality: config.quality,
-        gpu: renderer.getContext().getParameter(renderer.getContext().RENDERER),
+        gpu: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
       },
     });
   function frame(name: string, now: number, scale: number) {

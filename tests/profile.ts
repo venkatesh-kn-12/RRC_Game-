@@ -1,6 +1,6 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await launch();
 const p = await browser.newPage({ viewport: { width: 1366, height: 850 } });
 const errors: string[] = [];
 p.on("pageerror", (e) => errors.push(e.message));

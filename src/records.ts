@@ -1,6 +1,11 @@
 import { type Example, type Model, checkModel } from "../sim/policy";
 import { type Params } from "../sim/learn";
-export const session: { record?: Params; watch?: Model; opponent?: Model } = {};
+export const session: {
+  record?: Params;
+  watch?: Model;
+  opponent?: Model;
+  pilotMix?: number;
+} = {};
 export function recordings(): Example[][] {
   return JSON.parse(localStorage.apexExamples || "[]");
 }

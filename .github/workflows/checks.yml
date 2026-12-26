@@ -1,11 +1,12 @@
+---
 name: ApexLab
-on: [push, pull_request]
+"on": [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,19 +16,99 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
       - run: npm ci
-      - run: python -m pip install -r training/requirements.txt
       - run: npm run verify
+      - name: Install CPU trainer
+        run: |
+          python -m pip install --no-deps 'torch==2.10.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r training/requirements.txt
       - run: python tests/gym_check.py
+      - run: PYTHONPATH=. python tests/neural_env.py
       - run: python hardware/controller.py
       - run: g++ -std=c++17 tests/bench_gate.cpp -o artifacts/bench_gate && ./artifacts/bench_gate
-      - run: docker compose config --quiet
-      - name: Test production browser flows
+      - run: npm run evaluate:ppo -- parity
+      - run: node --import tsx tests/neural-room.ts
+      - run: npm run extension
+      - run: npx playwright install --with-deps chromium
+      - name: Browser parity, local PPO queue and unpacked extension
         env:
+          APEX_BROWSER: chromium
           APEX_URL: http://127.0.0.1:4173
+          APEX_DEV: http://127.0.0.1:5173
         run: |
           npm run play &
-          server=$!
-          trap 'kill "$server" || true' EXIT
-          curl --retry 10 --retry-delay 1 --retry-connrefused --fail "$APEX_URL/"
-          npm run e2e
+          prod=$!
+          npm run dev -- --host 127.0.0.1 --strictPort &
+          dev=$!
+          npm run train &
+          queue=$!
+          trap 'kill "$prod" "$dev" "$queue" || true' EXIT
+          for u in "$APEX_URL/health" "$APEX_DEV/" http://127.0.0.1:8787/health; do
+            curl --retry 15 --retry-delay 1 --retry-connrefused --fail "$u"
+          done
+          node tests/delivery.mjs
+          node --import tsx tests/parity.ts
+          node --import tsx tests/queue.ts
+          npm run e2e:extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unpacked-extension
+          path: artifacts/extension/
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Compare state hashes and drive all scenarios
+        env:
+          APEX_BROWSER: ${{ matrix.engine }}
+          APEX_URL: http://127.0.0.1:4173
+          APEX_DEV: http://127.0.0.1:5173
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          npm run play &
+          prod=$!
+          npm run dev -- --host 127.0.0.1 --strictPort &
+          dev=$!
+          trap 'kill "$prod" "$dev" || true' EXIT
+          for u in "$APEX_URL/health" "$APEX_DEV/"; do
+            curl --retry 15 --retry-delay 1 --retry-connrefused --fail "$u"
+          done
+          npm run matrix
+          node --import tsx tests/devices.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.engine }}
+          path: artifacts/
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: docker compose config --quiet
+      - run: docker compose build
+      - run: docker compose up -d --no-build
+      - run: npm run smoke:docker
+      - if: failure()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down

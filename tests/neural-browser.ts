@@ -1,9 +1,6 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || "chrome",
-  args: ["--enable-unsafe-swiftshader"],
-});
+const browser = await launch();
 const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors: string[] = [];
 p.on("pageerror", (e) => errors.push(e.message));
@@ -30,6 +27,7 @@ try {
   await p.click("[data-ed=Models]");
   await p.selectOption("#seat", "0");
   await p.selectOption("#versus", "-3");
+  assert.equal(await p.inputValue("#pilotMix"), "0");
   await p.click("#duel");
   await p.waitForFunction(
     () => Number(document.querySelector(".speed")?.textContent) > 45,

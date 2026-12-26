@@ -65,3 +65,7 @@ The single and multi actor pairs in public/models, chart and measurements are or
 ## Race presentation
 
 The menu, racing, last-lap and podium music, event cues, noise layers and motor oscillators are original Web Audio synthesis in src/score.ts and src/sound.ts, MIT. No samples or recordings were imported. The driver and crew bone rigs, opening shot timeline, party spray, trophy, spectator and marshal geometry, rain canopies, flags and GPU motion are original MIT assets in src/film.ts, src/opening.json and src/world.ts. The WebM demonstrations record this game and its credited backgrounds.
+
+## Verification and extension
+
+The benchmark dashboard, device monitor, extension indicator, mock track and practice page artwork are original HTML, CSS, SVG and Canvas work under MIT, in src/benchmark.*, public/controllers.*, extension/bridge.js and src/adapterPage.ts. The packaged ONNX engine is copied from the installed onnxruntime-web distribution under MIT. Its licence is in extension/LICENSE.txt. The test pages reuse the original mark and locally trained actors above.

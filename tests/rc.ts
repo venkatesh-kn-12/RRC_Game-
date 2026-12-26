@@ -1,8 +1,8 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 mkdirSync("artifacts", { recursive: true });
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await launch();
 const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors: string[] = [];
 p.on("pageerror", (e) => errors.push(e.message));
@@ -25,13 +25,31 @@ try {
     await p.locator("#sheets article").count(),
   );
   assert.ok((await p.locator("#sheets article").count()) > 1);
-  await p.pdf({ path: "artifacts/layout.pdf", preferCSSPageSize: true });
+  await p.emulateMedia({ media: "print" });
+  assert.equal(await p.locator("#sheets article:visible svg").count(), 12);
+  assert.ok(
+    await p
+      .locator("#sheets svg")
+      .evaluateAll((nodes) =>
+        nodes.every((n) => n.getBoundingClientRect().width > 0),
+      ),
+  );
+  if (browser.browserType().name() === "chromium") {
+    const data = await p.pdf({
+      path: "artifacts/layout.pdf",
+      preferCSSPageSize: true,
+    });
+    assert.ok(data.length > 1000);
+  }
+  await p.emulateMedia({ media: "screen" });
   await p.evaluate(() => dispatchEvent(new Event("afterprint")));
   const event = p.waitForEvent("download");
   await p.click("#cad");
   assert.equal((await event).suggestedFilename(), "apex.scad");
   assert.deepEqual(errors, []);
-  console.log("RC route, 3D viewer, tuning, PDF tiles and SCAD export passed");
+  console.log(
+    "RC route, 3D viewer, tuning, print tiles and SCAD export passed",
+  );
 } finally {
   console.log(errors);
   await browser.close();

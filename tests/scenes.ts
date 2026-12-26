@@ -16,7 +16,10 @@ mkdirSync("artifacts/video", { recursive: true });
 const demo = process.env.RECORD === "1",
   audioDemo = process.env.RECORD === "mix";
 const ctx = await browser.newContext({
-  viewport: { width: 1100, height: 650 },
+  viewport:
+    mode === "normal"
+      ? { width: 1100, height: 650 }
+      : { width: 800, height: 450 },
   recordVideo: demo
     ? { dir: "artifacts/video", size: { width: 960, height: 568 } }
     : undefined,
@@ -131,12 +134,26 @@ try {
                 (m: number) => m > [0, 16.7, 33.4, 50, 100][i] && m <= b,
               ).length,
           ),
+          startScale: values[0].scale,
           scale: vals("scale").at(0),
+          scales: values.flatMap((v: any, i: number) =>
+            i === 0 || v.scale !== values[i - 1].scale
+              ? [{ frame: i, scale: v.scale }]
+              : [],
+          ),
         },
       ];
     }),
   );
   console.log(prefix, summary, data.events);
+  if (mode !== "normal" && summary.race.p50 > 40)
+    assert.ok(
+      summary.race.scale < summary.cinematic.startScale &&
+        (summary.grid.startScale === 0.62
+          ? summary.race.scale === 0.62
+          : summary.race.scale < summary.grid.startScale),
+      "Auto quality did not respond to slow rendering",
+    );
   mkdirSync("docs/measurements", { recursive: true });
   writeFileSync(
     "docs/measurements/" + prefix + ".json",

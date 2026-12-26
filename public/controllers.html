@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Input monitor · ApexLab</title>
+    <link rel="icon" href="/mark.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #090c13;
+        color: #f1f4fa;
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 940px;
+        padding: 4vh 5vw;
+        margin: auto;
+      }
+      header,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid #424759;
+        padding-bottom: 18px;
+        font-weight: 800;
+        letter-spacing: 2px;
+      }
+      a {
+        color: #bfcddd;
+        letter-spacing: 0;
+      }
+      h1 {
+        font-size: clamp(24px, 6vw, 48px);
+        margin: 6vh 0 0;
+        letter-spacing: -1.5px;
+      }
+      h2 {
+        font-size: 18px;
+      }
+      p {
+        color: #c3c9d7;
+      }
+      button {
+        font: inherit;
+        font-weight: 700;
+        border-radius: 6px;
+        border: 1px solid #515a69;
+        color: white;
+        background: #161e2b;
+        cursor: pointer;
+        padding: 10px 15px;
+      }
+      button:first-child {
+        background: #cf2833;
+        border-color: transparent;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #6fecff;
+      }
+      .panel {
+        margin: 18px 0;
+        padding: 20px;
+        background: #131924;
+        border-radius: 8px;
+        border-left: 4px solid #ff394b;
+      }
+      .meter {
+        display: grid;
+        grid-template-columns: 90px 1fr 70px;
+        gap: 12px;
+        margin: 5px 0;
+        align-items: center;
+        font: 14px monospace;
+      }
+      progress {
+        width: 100%;
+        accent-color: #50dbd5;
+      }
+      pre {
+        overflow: auto;
+        max-height: 28vh;
+        font-size: 13px;
+      }
+      output {
+        text-align: right;
+      }
+      #status {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span>APEX<span style="color: #fb4350">LAB</span> / INPUTS</span
+        ><a href="/">Return to garage</a>
+      </header>
+      <h1>Controller &amp; wheel test</h1>
+      <p>
+        Connect a controller, focus this tab and press a button. Turn the wheel
+        slowly in both directions, centre it and press each pedal separately.
+        This page only reads inputs.
+      </p>
+      <div class="actions">
+        <button id="toggle">Start recording</button
+        ><button id="save">Export JSON</button
+        ><button id="clear">Clear log</button>
+      </div>
+      <p id="status" role="status"></p>
+      <section id="live" class="panel"></section>
+      <h2>Recent changes</h2>
+      <pre id="events"></pre>
+      <p>
+        The last 10,000 changes stay in memory. Exports include browser and
+        device names. Review the file before sharing it. Axis values range from
+        −1 to 1. Buttons range from 0 to 1.
+      </p>
+    </main>
+    <script type="module" src="/controllers.js"></script>
+  </body>
+</html>

@@ -42,3 +42,9 @@ A browser profile can export or clear keys prefixed with apex. Data includes dis
 ## Roadmap
 
 Prioritise device profiling, landmarks and elevation measurements, more precise controller feedback, model-versus-human analysis, translatable labels and durable classroom deployments. The same lesson structure can later serve a lander or runner, with separate observations and actions. Other possible experiments include touring cars and lower-powered open-wheel cars.
+
+## Verification interfaces
+
+- GET /health on the game reports process readiness. Requests for generated JS, CSS and WASM support precompressed gzip responses when the client accepts them. The build writes adjacent compressed files. The server rejects direct requests for .gz paths and falls back to the plain version if compression is absent.
+- The optional room probe is an in-process callback used by tests/soak.ts. It reports loop work time, substeps and completed one-lap comparisons. It adds no public data endpoint.
+- The benchmark and controller monitor are local test pages. Frame and input data stay in the active tab until explicitly downloaded. The input monitor does not write to devices. See [benchmark procedure](benchmark.md).

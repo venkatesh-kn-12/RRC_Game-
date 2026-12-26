@@ -1,8 +1,6 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || "chrome",
-});
+const browser = await launch();
 try {
   const page = await browser.newPage();
   const errors: string[] = [];

@@ -39,3 +39,10 @@ Add two trained actors, Python PPO, a bounded local queue, comparison tables, wo
 ## Phase 7B · Race presentation
 
 Add an editable opening, reactive original audio, crowd events, podium animation, ceremony controls and timed scene captures.
+
+## Phase 7 · Independent drivers, live presentation and verification
+
+- Added bounded observations, imitation learning, CPU PPO, two independent actor exports, an optional assist, browser and server workers, and held-out evaluation and parity reports.
+- Added a live opening sequence, adjustable original music and spatial sound, event-driven spectator animation, finish and replay effects and shareable results.
+- Packaged a local extension with a consent screen, worker inference, a visible indicator, time limit, emergency stop and two cooperating test pages.
+- Added the browser matrix, multiplayer soak, production compression, health and Docker smoke checks, hardware benchmark, controller monitor and a private playtest guide. The [phase report](docs/phase-7.md) separates measured outcomes from checks that need other machines or people.

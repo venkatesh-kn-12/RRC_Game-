@@ -1,10 +1,7 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || "chrome",
-  args: ["--enable-unsafe-swiftshader"],
-});
+const browser = await launch();
 const base = process.env.APEX_URL || "http://localhost:5173";
 mkdirSync("artifacts", { recursive: true });
 const player = await browser.newPage({

@@ -12,7 +12,9 @@ COPY training training
 RUN npm run build
 FROM base AS training
 ENV APEX_CONTAINER=1 PYTHONDONTWRITEBYTECODE=1
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv && python3 -m venv /opt/gym && /opt/gym/bin/pip install --no-cache-dir -r training/requirements.txt
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv && python3 -m venv /opt/gym
+RUN /opt/gym/bin/pip install --no-cache-dir --no-deps --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu'
+RUN /opt/gym/bin/pip install --no-cache-dir -r training/requirements.txt
 USER node
 EXPOSE 8787
 CMD ["/opt/gym/bin/python","training/service.py"]

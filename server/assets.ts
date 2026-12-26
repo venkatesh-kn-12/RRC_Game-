@@ -17,3 +17,16 @@ export function assetType(file: string) {
     /^(?:(?:assets|models)\/)?[\w-]+(?:\.[\w-]+)*\.([a-z0-9]+)$/.exec(file);
   return match ? types.get(match[1]) : undefined;
 }
+
+export function acceptsGzip(header = "") {
+  const encodings = header
+    .toLowerCase()
+    .split(",")
+    .map((s) => s.trim().split(/\s*;\s*/));
+  const match =
+    encodings.find((e) => e[0] === "gzip") ??
+    encodings.find((e) => e[0] === "*");
+  if (!match) return false;
+  const q = match.find((s) => s.startsWith("q="));
+  return q === undefined || (Number(q.slice(2)) > 0 && Number(q.slice(2)) <= 1);
+}

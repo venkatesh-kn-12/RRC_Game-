@@ -1,0 +1,74 @@
+.perf {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow: auto;
+  background: linear-gradient(
+    105deg,
+    rgba(6, 10, 18, 0.98),
+    rgba(13, 19, 29, 0.78)
+  );
+  color: white;
+}
+.perf-box {
+  width: min(670px, 96vw);
+  padding: clamp(16px, 4vw, 40px);
+  background: #111721;
+  border: 1px solid #424956;
+  border-top: 3px solid #ff443d;
+  border-radius: 6px;
+  box-shadow: 0 24px 70px #0008;
+}
+.perf h2 {
+  margin: 0.8rem 0;
+}
+.perf p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #d0d4de;
+  margin: 12px 0;
+}
+.perf table {
+  width: 100%;
+  font-size: clamp(11px, 2vw, 14px);
+  margin: 16px 0;
+  font-variant-numeric: tabular-nums;
+}
+.perf th,
+.perf td {
+  padding: 6px;
+  text-align: left;
+  border-bottom: 1px solid #ffffff22;
+}
+.perf .actions {
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.perf a {
+  text-decoration: none;
+  color: white;
+  display: inline-flex;
+  align-items: center;
+}
+.perf.running {
+  inset: auto auto 12px 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-left: 4px solid #f33;
+  background: #080c16ed;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 12px;
+  width: max-content;
+  max-width: 98vw;
+}
+.perf.running button {
+  min-height: 36px;
+  padding: 0 14px;
+}

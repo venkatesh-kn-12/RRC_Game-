@@ -6,6 +6,8 @@ A browser racing game with a shared TypeScript simulation, a track editor, local
 
 [View the circuit selector](docs/previews/circuits.png) · [Preview the race menu](docs/previews/home.png) · [Invite a friend](docs/previews/room.png) · [Training preview](docs/previews/training.png)
 
+[Phase 7 report](docs/phase-7.md) · [Neural training](docs/phase-7-a.md) · [Opening and event system](docs/phase-7-b.md) · [Local driver extension](extension/README.md) · [Benchmark and input tests](docs/benchmark.md) · [Private internet test](docs/playtest.md) · [Demo](docs/demo.md)
+
 ## Launch
 
 Use Node 22.14 or newer and npm on the host. From the project directory run

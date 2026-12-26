@@ -1,8 +1,8 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 mkdirSync("artifacts", { recursive: true });
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1366, height: 850 } });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

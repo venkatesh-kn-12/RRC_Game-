@@ -3,11 +3,17 @@ import { networkInterfaces } from "node:os";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { rooms } from "./rooms";
-import { assetType } from "./assets";
+import { assetType, acceptsGzip } from "./assets";
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
 const port = Number(process.env.PORT || 4173);
 const server = createServer(async (req, res) => {
   const path = (req.url || "/").split("?")[0];
+  if (path === "/health" && req.method === "GET") {
+    res
+      .writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify({ ok: true }));
+    return;
+  }
   const file = path === "/" ? "index.html" : path.slice(1);
   const type = assetType(file);
   if (!["HEAD", "GET"].includes(req.method || "") || !type) {
@@ -15,9 +21,16 @@ const server = createServer(async (req, res) => {
     return;
   }
   try {
-    const data = await readFile(root + file);
+    const encoded =
+      file.startsWith("assets/") && acceptsGzip(req.headers["accept-encoding"])
+        ? await readFile(root + file + ".gz").catch(() => null)
+        : null;
+    const data = encoded ?? (await readFile(root + file));
     res.writeHead(200, {
       "Content-Type": type,
+      "Content-Length": data.length,
+      Vary: "Accept-Encoding",
+      ...(encoded ? { "Content-Encoding": "gzip" } : {}),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": file.startsWith("assets/")
         ? "max-age=86400"

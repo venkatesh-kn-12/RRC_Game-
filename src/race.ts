@@ -1,9 +1,9 @@
 import { recorder } from "./capture";
-import { CrowdEvents, amplitude } from "./events";
+import { CrowdEvents, amplitude, frameIntervals } from "./events";
 import { textureBudget } from "./budget";
 import * as T from "three";
 import { WebDriver } from "./inference";
-import { observe, controls as toControls } from "../sim/neural";
+import { assistedAction, observe, controls as toControls } from "../sim/neural";
 import { session, storeSamples } from "./records";
 import { drive as modelDrive, example, type Example } from "../sim/policy";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -47,7 +47,11 @@ const sample = (c: Car): Frame => ({
   steer: c.steer,
   s: c.s,
 });
-export function start(page: string, mode: number) {
+export function start(
+  page: string,
+  mode: number,
+  onLap?: (time: number) => void,
+) {
   const abort = new AbortController(),
     options = { signal: abort.signal };
   const renderer = new T.WebGLRenderer({
@@ -98,12 +102,20 @@ export function start(page: string, mode: number) {
     audience = new CrowdEvents();
   const duel = !online && !sandbox && !garage && session.opponent,
     watch = online ? net.model : session.watch;
+  const mix = duel ? (session.pilotMix ?? 0) : 0;
+  session.pilotMix = undefined;
   session.watch = session.opponent = undefined;
   if (duel)
     net.names = [
       watch ? (watch.network?.meta.kind || watch.kind) + " · 1" : "You",
       (duel.network?.meta.kind || duel.kind) + " · 2",
     ];
+  if (mix)
+    net.names = net.names.map((label, i) =>
+      (i ? duel || undefined : watch)?.network
+        ? label + " + " + mix * 100 + "% assist"
+        : label,
+    );
   const recording = trial && !garage && !sandbox ? session.record : undefined;
   session.record = undefined;
   const recorded: Example[] = [];
@@ -280,15 +292,16 @@ export function start(page: string, mode: number) {
   }
   let view = sandbox ? 0 : cfg.camera,
     lab = sandbox,
-    auto = sandbox,
+    auto = sandbox || !!onLap,
     debug = false,
     paused = false,
     finished = false,
     replay = false;
   const again = sessionStorage.apexWatchIntro === "1";
-  sessionStorage.removeItem("apexWatchIntro");
+  if (!onLap) sessionStorage.removeItem("apexWatchIntro");
   const ceremony = online ? net.ceremony : cfg.ceremony;
   let intro =
+      !onLap &&
       !online &&
       !sandbox &&
       !cfg.lowMotion &&
@@ -352,6 +365,7 @@ export function start(page: string, mode: number) {
     until = elapsed + duration;
   }
   function pause() {
+    if (onLap) return;
     if (intro) {
       if (filmTime >= 19.8) {
         cinematicLaunch = true;
@@ -401,6 +415,7 @@ export function start(page: string, mode: number) {
     prevTime = 0;
   }
   function action(id: string) {
+    if (onLap) return;
     if (id === "view") {
       view = (view + 1) % 3;
       chase = true;
@@ -488,6 +503,7 @@ export function start(page: string, mode: number) {
     Number(held.has(cfg.keys[k]) || held.has(code) || held.has(k));
   let padButtons: boolean[] = [];
   function drive() {
+    if (onLap) return;
     const pad = navigator.getGamepads?.()[0],
       axis = pad?.axes[0] || 0;
     if (pad) {
@@ -543,6 +559,7 @@ export function start(page: string, mode: number) {
       }
     }
     finished = true;
+    onLap?.(me.laps[0]);
     finishTime = elapsed;
     say("🏁  Chequered flag  ·  P" + place, 3);
     capture.event(retired ? "retirement" : "finish");
@@ -640,7 +657,7 @@ export function start(page: string, mode: number) {
         place,
       );
   }
-  function sim(dt: number) {
+  function sim(dt: number, countdownDelta: number) {
     drive();
     if (online) {
       count = Math.max(0, (net.start - Date.now()) / 1000);
@@ -661,7 +678,7 @@ export function start(page: string, mode: number) {
           c.yaw = a + angle(b.yaw - a) * f;
         }
       });
-    } else count = Math.max(0, count - dt);
+    } else count = Math.max(0, count - countdownDelta);
     if (count > 0) return;
     acc += dt;
     while (acc >= h && !me.done) {
@@ -673,7 +690,9 @@ export function start(page: string, mode: number) {
           b.worker
             .run(observe(cars[i], t, b.prev, b.rays))
             .then((y) => {
-              const u = toControls(y);
+              const u = toControls(
+                mix ? assistedAction(y, pilot(cars[i], t, []), mix) : y,
+              );
               b.prev = [u.steer, u.gas - u.brake];
             })
             .catch(() => {
@@ -811,8 +830,17 @@ export function start(page: string, mode: number) {
     camera.updateProjectionMatrix();
     chase = false;
   }
+  function tune(fps: number) {
+    if (cfg.auto && fps < 46 && scale > 0.62 && ++slow >= 2) {
+      scale = Math.max(0.62, scale * 0.82);
+      size();
+      slow = 0;
+    }
+  }
+  let filmWindow = 0,
+    filmFrames = 0;
   function render(now: number) {
-    const dt = prevTime ? Math.min(0.12, (now - prevTime) * 0.001) : 0;
+    const { presentation, simulation: dt } = frameIntervals(prevTime, now);
     prevTime = now;
     if (paused && !online) {
       raf = requestAnimationFrame(render);
@@ -821,7 +849,14 @@ export function start(page: string, mode: number) {
     elapsed += dt;
     $("hud").hidden = intro;
     if (intro) {
-      filmTime += dt;
+      filmTime += presentation;
+      if (!filmWindow) filmWindow = now;
+      filmFrames++;
+      if (now - filmWindow >= 1000) {
+        tune((1000 * filmFrames) / (now - filmWindow));
+        filmFrames = 0;
+        filmWindow = now;
+      }
       const shot = sceneFilm!(filmTime);
       app.querySelector(".subtitle")!.textContent = cfg.captions
         ? shot.cue
@@ -834,7 +869,7 @@ export function start(page: string, mode: number) {
       raf = requestAnimationFrame(render);
       return;
     }
-    if (!finished) sim(dt);
+    if (!finished) sim(dt, presentation);
     const since = elapsed - finishTime,
       podium =
         finished &&
@@ -1189,11 +1224,7 @@ export function start(page: string, mode: number) {
         scale.toFixed(2) +
         "×  ·  GPU " +
         gpu;
-      if (cfg.auto && rate < 46 && scale > 0.62 && ++slow >= 2) {
-        scale = Math.max(0.62, scale * 0.82);
-        size();
-        slow = 0;
-      }
+      tune(rate);
       startTime = now;
       frames = ms = 0;
     }

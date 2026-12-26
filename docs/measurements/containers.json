@@ -1,0 +1,13 @@
+{
+  "health": true,
+  "race": {
+    "field": 3,
+    "tick": 57,
+    "speed": 2.0994233521005365
+  },
+  "legacyUpdates": 2,
+  "ppo": 256,
+  "resume": 512,
+  "cancel": 1138,
+  "afterCancel": 1394
+}

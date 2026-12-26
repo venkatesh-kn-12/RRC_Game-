@@ -27,3 +27,7 @@ The medium limits are 340 main-pass calls, 550,000 triangles and 96 MiB. The ope
 ## Remaining detail
 
 The garage exit is a short marked lane and a cut to the grid. The harness, gloves, suit folds and helmet are stylised cues. The finish uses a brief procedural coast and optional turn. It omits the rest of the cool-down lap. Podium spectators share the start stand and react as a group. Weather adds canopies. Clothing, camera operators and individual crowd reactions remain simplified. The audio uses a synthetic engine and voices without real speech. Performance and subjective audio quality on other machines remain to be checked.
+
+### Software-renderer follow-up
+
+An early High capture ran past the 60-second opening test timeout. Using the simulation catch-up ceiling for the shot timeline had stretched its duration at very low frame rates. The timeline and countdown now have a separate presentation interval. Resolution reduction begins in the opening. The [phase report](phase-7.md) includes the subsequent captures and the full quality matrix.

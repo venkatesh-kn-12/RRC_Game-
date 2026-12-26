@@ -1,0 +1,237 @@
+{
+  "chromium": {
+    "determinism": {
+      "pass": true,
+      "seconds": 28.988,
+      "version": "chromium 161.0.8219.4 WebGL2 true hash 36fe33fe343f8040a7153fe50e78a7a68ff8081854aa5dc7f8b82c4d042d7115"
+    },
+    "browser": {
+      "pass": true,
+      "seconds": 182.164
+    },
+    "friends": {
+      "pass": true,
+      "seconds": 26.826
+    },
+    "academy": {
+      "pass": true,
+      "seconds": 45.416
+    },
+    "training": {
+      "pass": true,
+      "seconds": 22.437
+    },
+    "models": {
+      "pass": true,
+      "seconds": 36.646
+    },
+    "rc": {
+      "pass": true,
+      "seconds": 25.08
+    },
+    "courses": {
+      "pass": true,
+      "seconds": 112.386
+    },
+    "profile": {
+      "pass": true,
+      "seconds": 20.856
+    },
+    "access": {
+      "pass": true,
+      "seconds": 18.866
+    },
+    "neural-browser": {
+      "pass": true,
+      "seconds": 23.06
+    }
+  },
+  "firefox": {
+    "determinism": {
+      "pass": true,
+      "seconds": 9.334,
+      "version": "firefox 162.0.1 WebGL2 true hash 36fe33fe343f8040a7153fe50e78a7a68ff8081854aa5dc7f8b82c4d042d7115"
+    },
+    "browser": {
+      "pass": true,
+      "seconds": 131.47
+    },
+    "friends": {
+      "pass": true,
+      "seconds": 46.634
+    },
+    "academy": {
+      "pass": true,
+      "seconds": 53.803
+    },
+    "training": {
+      "pass": true,
+      "seconds": 80.182
+    },
+    "models": {
+      "pass": true,
+      "seconds": 113.969
+    },
+    "rc": {
+      "pass": true,
+      "seconds": 23.449
+    },
+    "courses": {
+      "pass": true,
+      "seconds": 155.61
+    },
+    "profile": {
+      "pass": true,
+      "seconds": 58.273
+    },
+    "access": {
+      "pass": true,
+      "seconds": 18.204
+    },
+    "neural-browser": {
+      "pass": true,
+      "seconds": 35.022
+    }
+  },
+  "webkit": {
+    "determinism": {
+      "pass": true,
+      "seconds": 5.398,
+      "version": "webkit 27.2 WebGL2 true hash 36fe33fe343f8040a7153fe50e78a7a68ff8081854aa5dc7f8b82c4d042d7115"
+    },
+    "browser": {
+      "pass": true,
+      "seconds": 141.467
+    },
+    "friends": {
+      "pass": true,
+      "seconds": 34.303
+    },
+    "academy": {
+      "pass": true,
+      "seconds": 17.838
+    },
+    "training": {
+      "pass": true,
+      "seconds": 9.07
+    },
+    "models": {
+      "pass": true,
+      "seconds": 35.333
+    },
+    "rc": {
+      "pass": true,
+      "seconds": 7.526
+    },
+    "courses": {
+      "pass": true,
+      "seconds": 157.674
+    },
+    "profile": {
+      "pass": true,
+      "seconds": 21.815
+    },
+    "access": {
+      "pass": true,
+      "seconds": 15.362
+    },
+    "neural-browser": {
+      "pass": true,
+      "seconds": 22.957
+    }
+  },
+  "chrome": {
+    "determinism": {
+      "pass": true,
+      "seconds": 5.189,
+      "version": "chrome 159.0.8154.113 WebGL2 true hash 36fe33fe343f8040a7153fe50e78a7a68ff8081854aa5dc7f8b82c4d042d7115"
+    },
+    "browser": {
+      "pass": true,
+      "seconds": 121.348
+    },
+    "friends": {
+      "pass": true,
+      "seconds": 34.357
+    },
+    "academy": {
+      "pass": true,
+      "seconds": 11.245
+    },
+    "training": {
+      "pass": true,
+      "seconds": 8.476
+    },
+    "models": {
+      "pass": true,
+      "seconds": 29.405
+    },
+    "rc": {
+      "pass": true,
+      "seconds": 8.24
+    },
+    "courses": {
+      "pass": true,
+      "seconds": 83.002
+    },
+    "profile": {
+      "pass": true,
+      "seconds": 28.015
+    },
+    "access": {
+      "pass": true,
+      "seconds": 28.767
+    },
+    "neural-browser": {
+      "pass": true,
+      "seconds": 34.962
+    }
+  },
+  "msedge": {
+    "determinism": {
+      "pass": true,
+      "seconds": 6.413,
+      "version": "msedge 159.0.4402.78 WebGL2 true hash 36fe33fe343f8040a7153fe50e78a7a68ff8081854aa5dc7f8b82c4d042d7115"
+    },
+    "browser": {
+      "pass": true,
+      "seconds": 122.109
+    },
+    "friends": {
+      "pass": true,
+      "seconds": 21.095
+    },
+    "academy": {
+      "pass": true,
+      "seconds": 8.382
+    },
+    "training": {
+      "pass": true,
+      "seconds": 6.492
+    },
+    "models": {
+      "pass": true,
+      "seconds": 36.733
+    },
+    "rc": {
+      "pass": true,
+      "seconds": 12.861
+    },
+    "courses": {
+      "pass": true,
+      "seconds": 98.734
+    },
+    "profile": {
+      "pass": true,
+      "seconds": 31.01
+    },
+    "access": {
+      "pass": true,
+      "seconds": 21.708
+    },
+    "neural-browser": {
+      "pass": true,
+      "seconds": 35.573
+    }
+  }
+}

@@ -1,9 +1,6 @@
-import { chromium } from "playwright";
+import { launch } from "./engine";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL || "chrome",
-  args: ["--enable-unsafe-swiftshader"],
-});
+const browser = await launch();
 const page = await browser.newPage();
 page.setDefaultTimeout(50000);
 try {

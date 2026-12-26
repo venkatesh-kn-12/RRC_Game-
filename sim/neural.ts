@@ -28,6 +28,13 @@ export function observe(c: Car, t: Circuit, prev = [0, 0], n = 7) {
     ...sensors(c, t, n).map((r) => r.d / 100),
   ].map((x) => Math.fround(clamp(x, -1, 1)));
 }
+export function assistedAction(y: number[], u: Input, ratio: number) {
+  const w = clamp(ratio, 0, 1);
+  return [
+    clamp(y[0], -1, 1) * (1 - w) + u.steer * w,
+    clamp(y[1], -1, 1) * (1 - w) + (u.gas - u.brake) * w,
+  ];
+}
 export function controls(y: number[]): Input {
   return {
     steer: clamp(y[0], -1, 1),
