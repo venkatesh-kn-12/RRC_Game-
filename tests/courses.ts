@@ -2,6 +2,7 @@ import { launch, softwareGL } from "./engine";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { tracks } from "../sim/tracks";
+import type { Sample } from "../src/capture";
 const url = process.env.APEX_URL || "http://localhost:5173";
 const browser = await launch();
 mkdirSync("artifacts", { recursive: true });
@@ -29,7 +30,9 @@ try {
         .locator('[data-go="' + a + '"]:visible')
         .first()
         .click();
-    await page.goto(url, { waitUntil: "networkidle" });
+    await page.goto(new URL("/?measure", url).href, {
+      waitUntil: "networkidle",
+    });
     await click("Circuits");
     await click("track" + i);
     await click("setup");
@@ -47,9 +50,24 @@ try {
     );
     const stats = await page.locator(".debug").innerText();
     console.log(name, weather, stats);
+    // Auto quality can shrink the crowd before the HUD reports a number.
+    // Check the full Medium grid too, independent of the runner's speed.
+    const grid = await page.evaluate(() => {
+      const { apexCapture } = window as unknown as {
+        apexCapture: { samples: { grid: Sample[] } };
+      };
+      return apexCapture.samples.grid[0];
+    });
+    console.log(name, "full grid", grid.tris, "triangles");
+    assert.equal(grid.scale, 1);
+    assert.ok(
+      grid.draws <= 340 && grid.tris <= 550000 && grid.maps <= 96,
+      name + " starting grid: " + JSON.stringify(grid),
+    );
     const budget = stats.match(/(\d+) draws.*?(\d+)k tris.*?(\d+) MiB/);
     assert.ok(
       budget && +budget[1] <= 340 && +budget[2] <= 550 && +budget[3] <= 96,
+      name + " in race: " + stats,
     );
     assert.deepEqual(errors, []);
     await page.close();

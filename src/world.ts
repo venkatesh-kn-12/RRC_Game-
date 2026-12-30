@@ -223,6 +223,13 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
     ad = decal("APEXLAB", "#161920"),
     ad2 = decal("///  27", "#ce1c13");
   const lights = flat("#fffdf1");
+  // One circuit-wide mesh keeps every post in the draw even when most of
+  // the track is behind the camera. Let Three.js cull each section instead.
+  const sectionSize = 128;
+  const posts = Array.from(
+    { length: Math.ceil(n / sectionSize) },
+    () => new T.Group(),
+  );
   for (const side of [-1, 1]) {
     const d = W * side,
       wall = barrierOffset(t.data);
@@ -252,11 +259,12 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
     ribbon(d + side * wall, d + side * wall, -0.06, 1.12, concrete);
     ribbon(d + side * wall, d + side * wall, 1.12, 3.18, fence);
     for (let i = 0; i < n; i += 2) {
+      const section = posts[Math.floor(i / sectionSize)];
       const p = t.at(i * t.spacing, d + side * wall);
       const y =
         rise(t, i * t.spacing) -
         side * (W + wall) * Math.tan(t.bank(i * t.spacing));
-      box(set, dark, p.x, 2 + y, p.z, 0.08, 2.4, 0.08);
+      box(section, dark, p.x, 2 + y, p.z, 0.08, 2.4, 0.08);
       if (i % 6 === 0) {
         const s = t.at((i + 1) * t.spacing, d + side * (wall - 0.26));
         const sign = mesh(
@@ -274,11 +282,13 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
       }
       if (i % 12 === 0) {
         const p = t.at(i * t.spacing, d + side * (wall + 0.4));
-        box(set, dark, p.x, 5 + y, p.z, 0.155, 10, 0.155);
+        box(section, dark, p.x, 5 + y, p.z, 0.155, 10, 0.155);
         box(set, lights, p.x, 10 + y, p.z, 2.4, 0.74, 0.57).rotation.y = -p.yaw;
       }
     }
   }
+  posts.forEach(batch);
+  set.add(...posts);
   // A simple outside-inside-outside line, sampled ahead of the car.
   const guide = [flat("#31e1ab"), flat("#ffb921"), flat("#ff432d")];
   for (const m of guide) {
