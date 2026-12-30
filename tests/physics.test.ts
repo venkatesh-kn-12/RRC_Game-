@@ -168,6 +168,40 @@ test("twenty car launch performance", () => {
   assert.ok(elapsed < 1 && cars.every((c) => c.s > 280 && Math.abs(c.d) < 6));
 });
 
+test("bots anticipate a braking car one lap ahead across the line", () => {
+  const t = new Circuit(tracks[11]);
+  const bot = grid(t, 1), lead = grid(t);
+  Object.assign(bot, t.at(-12, -2), { s: -12, d: -2, u: 58 });
+  Object.assign(lead, t.at(8, -2), { s: t.length + 8, d: -2, u: 45, ax: -20 });
+  assert.equal(pilot(bot, t, []).brake, 0);
+  assert.ok(pilot(bot, t, [bot, lead]).brake > 0);
+  lead.done = true;
+  assert.equal(pilot(bot, t, [bot, lead]).brake, 0);
+});
+
+test("a faster bot passes a slower car on either side without contact", () => {
+  const t = new Circuit(tracks[11]);
+  for (const d of [-2.2, 0, 2.2]) {
+    for (const id of [1, 2]) {
+      const lead = grid(t),
+        bot = grid(t, id);
+      Object.assign(lead, t.at(60, d), { s: 60, d, u: 31 });
+      Object.assign(bot, t.at(38, d), { s: 38, d, u: 39 });
+      const pedal = neutral(),
+        controls = new Map([[0, pedal]]);
+      const cars = [lead, bot];
+      for (let i = 0; i < 8 * botSetup.hz && bot.s < lead.s + 8; i++) {
+        pedal.gas = lead.u < 31 ? 0.4 : 0;
+        advance(cars, t, botSetup, controls, 1, 0.95);
+        if (Math.abs(lead.s - bot.s) < 5.1)
+          assert.ok(Math.abs(bot.d - lead.d) > 2.1);
+      }
+      assert.ok(bot.s >= lead.s + 8);
+      assert.equal(lead.damage + bot.damage, 0);
+    }
+  }
+});
+
 test("Suzuka separates its bridge and underpass and keeps a smooth approach", () => {
   const t = new Circuit(tracks.find((d) => d.name === "Suzuka")!);
   const a = t.at(2320),

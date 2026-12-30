@@ -1,4 +1,5 @@
 import { baseline } from "./inference";
+import { roomSocket } from "./roomSocket";
 import { runs, session } from "./records";
 import { go } from "./main";
 import { config, esc, formatTime, builtins } from "./state";
@@ -48,11 +49,13 @@ export function models(el: HTMLElement) {
     $("#courseName").textContent = tracks[index].name + " · Room records";
     const board = $("#board");
     board.textContent = "Loading records…";
-    const ws = new WebSocket(
-      (location.protocol === "https:" ? "wss://" : "ws://") +
-        location.host +
-        "/rooms",
-    );
+    let ws: WebSocket;
+    try {
+      ws = roomSocket();
+    } catch {
+      board.textContent = "Room records are unavailable.";
+      return;
+    }
     socket = ws;
     ws.onopen = () => ws.send(JSON.stringify({ cmd: "board", track: index }));
     ws.onerror = () =>

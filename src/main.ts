@@ -1,4 +1,5 @@
 import { icon, display, helmet } from "./icons";
+import { roomCode } from "../shared/hosting";
 import {
   config as cfg,
   modes,
@@ -10,7 +11,6 @@ import {
 } from "./state";
 import { mapData, filters, inGroup, attribution } from "./maps";
 import { tracks } from "../sim/tracks";
-import { assists } from "../sim/physics";
 import { audio } from "./sound";
 export const app = document.querySelector<HTMLElement>("#app")!,
   modal = document.querySelector("dialog")!,
@@ -87,8 +87,8 @@ function setup() {
         : field("laps", "Laps", [1, 12, 1]) +
           field("bots", "AI drivers", [0, mode === 2 ? 12 : 19, 1]) +
           field("difficulty", "AI pace", ["Easy", "Normal", "Hard"])) +
+      field("setup.brakeHelp", "Brake help") +
       field("weather", "Conditions", ["Clear", "Sunset", "Night", "Rain"]) +
-      field("setup.assist", "Driving aids", assists) +
       field("camera", "Starting view", ["Chase", "Driver", "Top"]) +
       field("line", "Racing line") +
       field("intro", "Pre-race cinematic") +
@@ -140,8 +140,7 @@ function tuning() {
         ["Open", "Limited"],
         "Limited reduces wheel speed differences.",
       ) +
-      field("setup.abs", "Anti-lock brakes") +
-      field("setup.tc", "Traction control") +
+      "<small>Anti-lock brakes and traction control are always on.</small>" +
       cfg.setup.gears
         .map(
           (v, i) =>
@@ -299,7 +298,9 @@ function garage() {
         ),
       )
       .join("") +
-    `<label class="field">Body paint<input type="color" id="paint" value="${cfg.color || teams[cfg.team][1]}"></label><div class="actions">${btn("Race", "Use car", "primary")}</div></div><div class="garageHelp">Drag to rotate · Scroll to zoom</div></section>`;
+    `<label class="field">Body paint<input type="color" id="paint" value="${cfg.color || teams[cfg.team][1]}"></label><div class="actions">${btn("Race", "Use car", "primary")}</div>
+    <p class="modelCredit">Model <a href="https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383" target="_blank" rel="noopener noreferrer">“2026 Redbull RB22”</a> by Dave Love (@Tyler_Dave), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, modified.</p>
+    </div><div class="garageHelp">Drag to rotate · Scroll to zoom</div></section>`;
 }
 let generation = 0;
 export async function go(action: string) {
@@ -456,7 +457,7 @@ export async function go(action: string) {
     (page === "Garage" ? "garage" : esc(tracks[cfg.track].name)) +
     "</span></div>";
   try {
-    const { start } = await import("./race");
+    const start = await (await import("./race")).prepareRace();
     if (g !== generation) return;
     if (page === "Garage") garage();
     cleanup = start(page, mode);
@@ -480,10 +481,6 @@ document.addEventListener("input", (e) => {
         : typeof obj[k] === "number"
           ? +el.value
           : el.value;
-    if (k === "assist") {
-      cfg.setup.tc = assists.indexOf(el.value) < 2;
-      cfg.setup.abs = el.value !== "Simulator";
-    }
   } else return;
   if (el.type === "range") el.nextElementSibling!.textContent = el.value;
   style();
@@ -532,10 +529,10 @@ document.addEventListener("keydown", (e) => {
 });
 style();
 home();
-const invite = new URLSearchParams(location.search).get("room");
+const invite = roomCode(new URLSearchParams(location.search).get("room") || "");
 if (new URLSearchParams(location.search).has("benchmark"))
   import("./benchmark").then((m) => m.benchmark());
-else if (invite && /^[A-F0-9]{6}$/i.test(invite)) {
+else if (invite) {
   mode = 2;
   home();
   history.replaceState(null, "", location.pathname);

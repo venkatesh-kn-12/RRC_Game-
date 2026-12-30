@@ -630,7 +630,17 @@ output {
 }
 .garage {
   width: min(385px, 34vw);
-  margin-top: 5vh;
+  margin-top: 1vh;
+}
+.garage .modelCredit {
+  color: #c6cad2;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 1em 0 0;
+}
+.modelCredit a {
+  color: white;
+  text-underline-offset: 3px;
 }
 .choice {
   white-space: normal;

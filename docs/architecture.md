@@ -33,7 +33,7 @@ A browser profile can export or clear keys prefixed with apex. Data includes dis
 
 ## Operations
 
-- The host uses PORT with 4173 as its default. It binds loopback unless started with --lan. The development server should stay local.
+- The host uses PORT with 4173 as its default. It binds loopback by default. Set HOST for managed hosting or use --lan for local network testing. See [hosting](hosting.md) for the room origin allowlist, service limits and deployment checks. The development server should stay local.
 - The optional Python queue listens at 127.0.0.1 on port 8787. APEX_CONTAINER=1 changes the container bind. Compose publishes both ports to loopback only. Python is optional for racing. The queue accepts browser requests from the two local app ports on localhost and 127.0.0.1. GET /health reports queue depth. POST /jobs with type neural accepts steps 256, 512, 2048 or 8192, a method of ppo, bc or hybrid, and a mixed or numeric track. Use resume with an existing job id to continue. GET /jobs/{id} returns progress and the final network.
 - npm run train runs the standalone Python service. It keeps up to twenty jobs, processes one at a time, allows three waiting and terminates a worker after 180 seconds. Each request is capped at 64 KB and 200 updates. Poll individual jobs for progress. Cancelling retains the latest completed update.
 - npm run verify runs lint, tests and build. npm run e2e requires the app server and Chrome. CI additionally checks Gymnasium, inference, queue operations and the hardware guard examples.

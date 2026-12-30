@@ -29,5 +29,6 @@
   "rack": 13,
   "assist": "Assisted",
   "abs": true,
+  "brakeHelp": false,
   "tc": true
 }

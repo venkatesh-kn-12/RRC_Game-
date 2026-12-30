@@ -11,6 +11,7 @@ const types = new Map([
 ]);
 
 export function assetType(file: string) {
+  if (file === "models/rb22.bin") return "application/octet-stream";
   // Vite preserves dotted module names. Only allow nonempty name segments
   // in the web root or the single generated assets directory.
   const match =

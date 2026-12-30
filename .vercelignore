@@ -1,0 +1,17 @@
+artifacts
+dist
+docs
+node_modules
+.venv
+venv
+.env*
+*.log
+*.pem
+*.key
+runs
+checkpoints
+wandb
+.codex
+.aws
+.ssh
+**/__pycache__

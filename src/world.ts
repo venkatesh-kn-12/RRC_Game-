@@ -382,9 +382,30 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
   const unit = new T.Group(),
     person = paint("#ffffff");
   box(unit, person, 0, 0, 0, 0.42, 0.67, 0.29);
-  rod(unit, person, [0, 0.32, 0], [0, 0.62, 0], 0.16, 0.13, 6);
+  // Keep the full grandstand. At race distance the limb caps cost more
+  // triangles than the visible silhouette of the spectators.
+  const high = config.quality === "High";
+  rod(
+    unit,
+    person,
+    [0, 0.32, 0],
+    [0, 0.62, 0],
+    0.16,
+    0.13,
+    high ? 6 : 4,
+    !high,
+  );
   for (const s of [-1, 1])
-    rod(unit, person, [s * 0.14, 0.22, 0], [s * 0.315, 0.56, 0.1], 0.06);
+    rod(
+      unit,
+      person,
+      [s * 0.14, 0.22, 0],
+      [s * 0.315, 0.56, 0.1],
+      0.06,
+      0.06,
+      high ? 8 : 3,
+      !high,
+    );
   batch(unit);
   const crowd = new T.InstancedMesh(
     (unit.children[0] as T.Mesh).geometry,

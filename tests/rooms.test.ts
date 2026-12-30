@@ -39,8 +39,10 @@ test(
       const a = await connect(),
         b = await connect();
       const host = await ask(a, { cmd: "create", laps: 3, track: 0, bots: 0 });
-      const join = await ask(b, { cmd: "join", code: host.code });
+      assert.equal(host.brakeHelp, false);
+      const join = await ask(b, { cmd: "join", code: host.code, brakeHelp: true });
       assert.equal(join.id, 1);
+      assert.equal(join.brakeHelp, true);
       assert.equal((await ask(a, { cmd: "start" })).start, 0);
       await ask(a, { cmd: "ready" }, (p) => p.drivers[0].ready);
       await ask(b, { cmd: "ready" }, (p) => p.drivers[1].ready);
@@ -59,6 +61,7 @@ test(
         rejoin = await ask(c, { cmd: "join", code: host.code, key: join.key });
       assert.equal(rejoin.start, start.start);
       assert.equal(rejoin.id, 1);
+      assert.equal(rejoin.brakeHelp, true);
       const snapshot = await ask(
         a,
         { cmd: "drive", gas: 99, steer: 0, brake: 0, s: 999999 },

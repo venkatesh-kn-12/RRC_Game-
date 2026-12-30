@@ -59,6 +59,16 @@ export function neuralPanel(
         status(String(e));
       }
     };
+  // The optional Python queue accepts local requests only. Online players
+  // still have browser training, saved drivers and the bundled ONNX models.
+  if (
+    !/^http:\/\/(localhost|127\.0\.0\.1):(5173|4173)$/.test(location.origin)
+  ) {
+    q("nnStart").parentElement!.innerHTML =
+      "<b>Train in your browser</b><p>Use the training controls below, or save a pre-trained driver to race now. Custom Python PPO jobs run in the local edition.</p>";
+    status("Open Models to race your saved drivers.");
+    return () => {};
+  }
   let key = "",
     disposed = false;
   const url = "http://127.0.0.1:8787";

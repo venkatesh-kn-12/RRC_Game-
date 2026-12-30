@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tracks, Circuit } from "../sim/tracks";
-import { grid, neutral, step, reset, defaults } from "../sim/physics";
+import { advance, grid, neutral, step, reset, defaults } from "../sim/physics";
 function sample(
   s: number,
   u: number,
@@ -68,4 +68,34 @@ test("rear-wheel power oversteer is reduced by traction control", () => {
   const unassisted = drive(false),
     assisted = drive(true);
   assert.ok(unassisted.wheels[2].ratio > assisted.wheels[2].ratio);
+});
+
+test("brake help is opt-in per driver and lifts before braking", () => {
+  const t = new Circuit(tracks[9]);
+  const cars = [grid(t), grid(t, 1)];
+  for (const c of cars) {
+    c.s = 110;
+    reset(c, t);
+    c.u = 63;
+    c.gas = 1;
+  }
+  const full = { ...neutral(), gas: 1 };
+  const controls = new Map([[0, full], [1, full]]);
+  const setups = [defaults, { ...defaults, brakeHelp: true }];
+  let intervened = false;
+  assert.equal(defaults.brakeHelp, false);
+  for (let i = 0; i < 90; i++) {
+    const previousGas = cars[1].gas;
+    advance(cars, t, defaults, controls, 1, 1, false, setups);
+    assert.equal(cars[0].brake, 0);
+    assert.equal(cars[0].gas, 1);
+    if (cars[1].brake > 0) {
+      intervened = true;
+      assert.equal(previousGas, 0);
+      assert.equal(cars[1].gas, 0);
+    }
+  }
+  assert.ok(intervened);
+  step(cars[0], { ...neutral(), brake: 1 }, t);
+  assert.ok(cars[0].brake > 0);
 });

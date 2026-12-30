@@ -1,4 +1,6 @@
 import { baseline } from "./inference";
+import { roomSocket } from "./roomSocket";
+import { roomCode } from "../shared/hosting";
 import { runs } from "./records";
 import type { Model } from "../sim/policy";
 let selectedModel: Model | undefined;
@@ -6,13 +8,15 @@ import { config, builtins, esc, teams, save } from "./state";
 import { mapData, filters, attribution, inGroup } from "./maps";
 import { tracks } from "../sim/tracks";
 import { popup, modal, go, notice, btn } from "./main";
-import { assists, type Car, type Input } from "../sim/physics";
+import { playerAids, type Car, type Input } from "../sim/physics";
 import { icon } from "./icons";
 import "./lobby.css";
 let socket: WebSocket | undefined,
   key = "",
   code = "",
   playing = false,
+  loaded = false,
+  attempt = 0,
   retries = 0;
 export const net = {
   id: 0,
@@ -21,11 +25,14 @@ export const net = {
   names: [] as string[],
   colors: [] as string[],
   ceremony: true,
-  assist: "Assisted",
+  brakeHelp: false,
   cars: [] as Car[],
   self: undefined as Car | undefined,
   send: (input: Input) => send({ cmd: "drive", ...input }),
-  loaded: () => send({ cmd: "loaded" }),
+  loaded: () => {
+    loaded = true;
+    send({ cmd: "loaded" });
+  },
   reset: () => send({ cmd: "reset" }),
   leave,
 };
@@ -33,13 +40,19 @@ function send(message: unknown) {
   if (socket?.readyState === 1) socket.send(JSON.stringify(message));
 }
 function leave() {
+  attempt++;
   if (socket) {
+    if (key) send({ cmd: "leave" });
     socket.onclose = null;
+    socket.onmessage = null;
+    socket.onopen = null;
     socket.close();
     socket = undefined;
   }
   key = code = "";
-  playing = false;
+  playing = loaded = false;
+  retries = 0;
+  net.start = 0;
   net.cars = [];
   net.model = undefined;
   selectedModel = undefined;
@@ -79,7 +92,7 @@ const localRules = (): Rules => ({
   skill: skill[levels.indexOf(config.difficulty)],
   ceremony: config.ceremony,
   contact: true,
-  assist: config.setup.assist,
+  assist: playerAids.assist,
 });
 let picker = "",
   current: Room;
@@ -101,19 +114,32 @@ export function lobby(invitation = "") {
       )
       .join(
         "",
-      )}</select></label><div class="entry"><div class="panel">${header("Host a race")}<p>Pick a track and invite up to seven friends. Add AI drivers to fill the grid.</p><button class="primary" id="host">Create room ${icon("arrow", 18)}</button></div><div class="panel">${header("Race with friends")}<input placeholder="Room code" id="code" maxlength="6" autocomplete="off" value="${esc(invitation)}"><button class="secondary" id="join">Join room</button></div></div><p class="error"></p></section>`,
+      )}</select></label><div class="entry"><div class="panel">${header("Host a race")}<p>Create a room and send the code to up to seven friends.</p><button class="primary" id="host">Create room ${icon("arrow", 18)}</button></div><div class="panel">${header(invitation ? "You’re invited" : "Race with friends")}<input placeholder="Room code" aria-label="Six-character room code" id="code" maxlength="6" autocomplete="off" spellcheck="false" value="${esc(invitation)}"><button class="${invitation ? "primary" : "secondary"}" id="join">Join room</button></div></div><p class="hint" id="connecting" role="status"></p><p class="error" role="alert"></p></section>`,
   );
   modal.addEventListener("close", cancel);
   $("host").onclick = () => connect("create");
   $("join").onclick = () => {
-    code = $("code").value.toUpperCase().trim();
-    if (!/^[0-9A-F]{6}$/.test(code)) {
+    code = roomCode($("code").value);
+    if (!code) {
       modal.querySelector(".error")!.textContent =
         "Enter the six characters from your invite.";
       return;
     }
     connect("join");
   };
+  $("code").onpaste = (e) => {
+    const text = e.clipboardData?.getData("text").trim() || "";
+    const pasted =
+      roomCode(text) ||
+      (URL.canParse(text)
+        ? roomCode(new URL(text).searchParams.get("room") || "")
+        : "");
+    if (pasted) {
+      e.preventDefault();
+      $("code").value = pasted;
+    }
+  };
+  if (invitation) $("join").focus();
   $("code").onkeydown = (e) => {
     if (e.key === "Enter") $("join").click();
   };
@@ -188,8 +214,8 @@ function roomView() {
   popup(
     "Race lobby",
     `<div class="brief">
- <section class="invite"><div><small class="tiny">Room code</small><div class="roomCode">${code}</div></div><div class="actions"><button class="secondary" id="invite">Copy invite</button><button class="secondary" id="shareLink">Share</button></div></section>
- <p class="hint" id="feedback">${local ? "This address works on this computer. For other devices, open the game using the server’s network address." : ""}</p>
+ <section class="invite"><div><small class="tiny">Room code</small><div class="roomCode">${code}</div></div><div class="actions"><button class="secondary" id="copyCode">Copy code</button><button class="secondary" id="invite">Copy invite</button><button class="secondary" id="shareLink">Share</button></div></section>
+ <p class="hint" id="feedback" role="status">${local ? "This link opens on this computer. Use the hosted game address to invite friends." : "Friends can enter this code in Multiplayer or open your invite link."}</p>
  <section class="lobbyGrid"><div class="panel roster">${header("Drivers · " + drivers.length + " / 8")}
  ${drivers.map((p, i) => `<div class="row" style="--paint:${p.color}"><div><b>${esc(p.name)}</b> ${i === id ? "(you)" : ""}${i === 0 ? "<br><small>Host</small>" : ""}</div><small class="${p.ready ? "ready" : ""}">${p.away ? "Reconnecting" : p.ready ? "Ready" : "In garage"}</small></div>`).join("")}
  <small>${m.bots ? "+ " + m.bots + " AI drivers · " + levels[skill.indexOf(m.skill)] : "Human drivers only"}</small><small>All drivers confirm again when the host changes race settings.</small>
@@ -204,24 +230,34 @@ function roomView() {
    "AI drivers",
    Array.from({ length: 13 }, (_, i) => i),
    m.bots,
- )}${select("pace", "AI pace", levels, levels[skill.indexOf(m.skill)])}${select("assist", "Driving aids", assists, m.assist)}${select("contact", "Car contact", ["On", "Ghosts"], m.contact ? "On" : "Ghosts")}${select("ceremony", "Ceremony", ["On", "Off"], m.ceremony ? "On" : "Off")}</div>
+ )}${select("pace", "AI pace", levels, levels[skill.indexOf(m.skill)])}${select("contact", "Car contact", ["On", "Ghosts"], m.contact ? "On" : "Ghosts")}${select("ceremony", "Ceremony", ["On", "Off"], m.ceremony ? "On" : "Off")}</div>
  </div></section>
  <div class="actions">${btn("close", "Leave room")}<button class="${drivers[id].ready ? "secondary" : "primary"}" id="ready">${drivers[id].ready ? "Unready" : "Ready up"}</button>${id === 0 ? '<button class="primary" id="start" ' + (ready ? "" : "disabled") + ">Start race " + icon("arrow") + "</button>" : ""}</div></div>`,
   );
-  const copy = async () => {
+  const copy = async (text: string) => {
+    const feedback = $("feedback");
     try {
-      await navigator.clipboard.writeText(link.href);
-      $("feedback").textContent = "Invite copied · " + link.href;
+      await navigator.clipboard.writeText(text);
+      feedback.textContent =
+        (text === code ? "Code copied · " : "Invite copied · ") + text;
     } catch {
-      $("feedback").innerHTML = "<code>" + esc(link.href) + "</code>";
+      feedback.innerHTML = "Select and copy <code>" + esc(text) + "</code>";
     }
   };
-  $("invite").onclick = copy;
+  $("copyCode").onclick = () => copy(code);
+  $("invite").onclick = () => copy(link.href);
   $("shareLink").onclick = async () => {
-    if (!navigator.share) return copy();
+    if (!navigator.share) return copy(link.href);
     try {
-      await navigator.share({ title: "ApexLab", url: link.href });
-    } catch {}
+      await navigator.share({
+        title: "ApexLab",
+        text: "Join my ApexLab race with code " + code,
+        url: link.href,
+      });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError"))
+        await copy(link.href);
+    }
   };
   $("ready").onclick = () => send({ cmd: "ready" });
   if (!id) {
@@ -239,64 +275,88 @@ function roomView() {
           bots: +$("bots").value,
           skill: skill[levels.indexOf($("pace").value)],
           weather: $("weather").value,
-          assist: $("assist").value,
+          assist: playerAids.assist,
           ceremony: $("ceremony").value === "On",
           contact: $("contact").value === "On",
         });
     });
   }
 }
-async function connect(cmd: string) {
+function connectionFailed(message: string) {
+  if (playing) {
+    leave();
+    go("Race");
+    notice(message);
+  } else {
+    lobby(code);
+    modal.querySelector(".error")!.textContent = message;
+  }
+}
+async function connect(cmd: "create" | "join", deadline = Date.now() + 90000) {
+  const sequence = ++attempt;
   if (socket) {
     socket.onclose = null;
+    socket.onmessage = null;
     socket.close();
   }
   if ($("driver")) {
+    $("host").disabled = $("join").disabled = $("code").disabled = true;
+    $("connecting").textContent =
+      "Connecting to the room server… The first visit can take a minute.";
     const seat = +$("pilotChoice").value;
     try {
-      selectedModel =
+      const model =
         seat < -1
           ? await baseline(seat === -2 ? "multi" : "single")
           : runs()[seat]?.model;
+      if (sequence !== attempt) return;
+      selectedModel = model;
     } catch (e) {
-      notice(String(e));
+      if (sequence === attempt) connectionFailed(String(e));
       return;
     }
     net.model = selectedModel;
     config.driver = $("driver").value.trim() || "Guest Driver";
     save();
   }
-  const ws = new WebSocket(
-    (location.protocol === "https:" ? "wss://" : "ws://") +
-      location.host +
-      "/rooms",
-  );
+  let ws: WebSocket;
+  try {
+    ws = roomSocket();
+  } catch {
+    return connectionFailed(
+      "The multiplayer address is misconfigured. Contact the host.",
+    );
+  }
   socket = ws;
-  ws.onopen = () =>
+  let opened = false;
+  const timeout = window.setTimeout(
+    () => {
+      if (socket === ws) ws.close();
+    },
+    key ? 5000 : Math.max(1, deadline - Date.now()),
+  );
+  ws.onopen = () => {
+    if (socket !== ws) return;
+    opened = true;
     send({
       cmd,
       code,
       key,
       name: config.driver,
-      model: selectedModel
-        ? { ...selectedModel, scores: [], note: "", name: "Driver" }
-        : undefined,
+      brakeHelp: config.setup.brakeHelp,
+      model:
+        selectedModel && !key
+          ? { ...selectedModel, scores: [], note: "", name: "Driver" }
+          : undefined,
       ...localRules(),
       color: config.color || teams[config.team][1],
     });
+  };
   ws.onmessage = (e) => {
+    if (socket !== ws) return;
+    clearTimeout(timeout);
     const m = JSON.parse(e.data);
-    if (m.error) {
-      if (playing) {
-        leave();
-        go("Race");
-        notice(m.error);
-      } else {
-        lobby();
-        modal.querySelector(".error")!.textContent = m.error;
-      }
-      return;
-    }
+    if (m.error) return connectionFailed(m.error);
     if (m.cars) {
       net.cars = m.cars;
       net.self = m.self;
@@ -305,14 +365,16 @@ async function connect(cmd: string) {
     code = m.code;
     key = m.key;
     net.id = m.id;
+    const resumed = retries > 0;
     retries = 0;
     current = m;
     net.names = current.drivers.map((d) => d.name);
     net.colors = current.drivers.map((d) => d.color);
     net.ceremony = m.ceremony;
-    net.assist = m.assist;
+    net.brakeHelp = m.brakeHelp === true;
     if (m.start) {
       net.start = m.start - m.now + Date.now();
+      if (resumed && loaded) net.loaded();
       if (!playing) {
         playing = true;
         Object.assign(config, {
@@ -328,15 +390,28 @@ async function connect(cmd: string) {
     if (!picker) roomView();
   };
   ws.onclose = () => {
-    if (key && retries++ < 8) {
+    clearTimeout(timeout);
+    if (socket !== ws) return;
+    // A separate room service might still be waking from idle. Never replay
+    // a create request after an established connection.
+    if (
+      !key &&
+      !opened &&
+      import.meta.env.VITE_ROOM_SERVER &&
+      Date.now() + 3000 < deadline
+    ) {
+      setTimeout(() => {
+        if (socket === ws) connect(cmd, deadline);
+      }, 3000);
+    } else if (key && retries++ < 8) {
       notice("Reconnecting…");
       setTimeout(() => {
         if (socket === ws) connect("join");
       }, 1300);
     } else {
-      leave();
-      go("Race");
-      notice("Room server unavailable");
+      connectionFailed(
+        "Room server unavailable. Check your connection and try again.",
+      );
     }
   };
 }

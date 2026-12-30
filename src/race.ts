@@ -17,9 +17,8 @@ import {
   names,
   download,
 } from "./state";
-import { angle, Circuit, clamp, mod } from "../sim/tracks";
+import { angle, Circuit, clamp, mod, barrierOffset } from "../sim/tracks";
 import {
-  assists,
   type Car,
   grid,
   neutral,
@@ -27,11 +26,14 @@ import {
   step,
   advance,
   defaults,
+  playerAids,
   botSetup,
   pilot,
 } from "../sim/physics";
 import { audio } from "./sound";
 import { net } from "./lobby";
+import { loadCars } from "./rb22";
+import { liveryAtlas } from "./livery";
 import { vehicle, V, flat } from "./model";
 import { lights, studio, buildTrack, rise, slope } from "./world";
 import { hud } from "./hud";
@@ -47,7 +49,12 @@ const sample = (c: Car): Frame => ({
   steer: c.steer,
   s: c.s,
 });
-export function start(
+export async function prepareRace() {
+  const levels = await loadCars();
+  return start.bind(null, levels);
+}
+function start(
+  levels: Awaited<ReturnType<typeof loadCars>>,
   page: string,
   mode: number,
   onLap?: (time: number) => void,
@@ -169,15 +176,16 @@ export function start(
     renderer.forceContextLoss();
     canvas.remove();
   };
-  const hero = vehicle(cfg.team);
+  const atlas = liveryAtlas();
+  const hero = vehicle(levels, atlas, cfg.team);
   hero.paintwork.color.set(cfg.color || teams[cfg.team][1]);
-  hero.head.visible = false;
+  hero.unoccupied();
   if (garage) {
     studio(room);
     room.add(hero.g);
-    let a = 0.78,
-      y = 0.235,
-      zoom = 7,
+    let a = 0.93,
+      y = 0.285,
+      zoom = 5.85,
       drag = false,
       last = 0;
     canvas.onpointerdown = (e) => {
@@ -199,6 +207,7 @@ export function start(
     const render = (now: number) => {
       hero.paintwork.color.set(cfg.color || teams[cfg.team][1]);
       hero.trim.color.set(teams[cfg.team][2]);
+      hero.finish.team = cfg.team;
       if (!drag && now - last > 2500 && !cfg.lowMotion) a += 0.0013;
       const radius =
         zoom *
@@ -208,7 +217,7 @@ export function start(
         0.48 + radius * Math.sin(y),
         -Math.sin(a) * radius * Math.cos(y),
       );
-      camera.lookAt(0.55, 0.53, 0);
+      camera.lookAt(0, 0.5, 0);
       camera.setViewOffset(
         innerWidth,
         innerHeight,
@@ -225,14 +234,11 @@ export function start(
     return clean;
   }
   const t = new Circuit(duel ? course(cfg.track, "Clear") : course()),
-    setup = online
-      ? {
-          ...defaults,
-          assist: net.assist,
-          tc: assists.indexOf(net.assist) < 2,
-          abs: net.assist !== "Simulator",
-        }
-      : structuredClone(cfg.setup),
+    setup = {
+      ...(online ? defaults : structuredClone(cfg.setup)),
+      ...playerAids,
+      brakeHelp: online ? net.brakeHelp : cfg.setup.brakeHelp,
+    },
     hz = setup.hz,
     h = 1 / hz,
     laps = sandbox ? 999 : trial || duel ? 1 : cfg.laps;
@@ -260,7 +266,8 @@ export function start(
   const sky = lights(scene, t),
     world = buildTrack(scene, t);
   const models = cars.map((c, i) => {
-    const obj = i === player ? hero : vehicle(i, false);
+    const obj = i === player ? hero : vehicle(levels, atlas, i, false);
+    obj.finish.number = i % 24;
     if (online && net.colors[i]) obj.paintwork.color.set(net.colors[i]);
     scene.add(obj.g);
     obj.pose(c);
@@ -279,7 +286,7 @@ export function start(
   try {
     if (trial) ghostData = JSON.parse(localStorage.getItem(ghostKey) || "null");
   } catch {}
-  const ghost = trial && ghostData ? vehicle(1, false) : null;
+  const ghost = trial && ghostData ? vehicle(levels, atlas, 1, false) : null;
   if (ghost) {
     scene.add(ghost.g);
     ghost.g.traverse((m) => {
@@ -312,7 +319,7 @@ export function start(
   let sceneFilm: ReturnType<typeof cinematic> | undefined;
   if (intro) {
     studio(room);
-    const show = vehicle(cfg.team);
+    const show = vehicle(levels, atlas, cfg.team);
     show.paintwork.color.copy(hero.paintwork.color);
     room.add(show.g);
     sceneFilm = cinematic(room, camera, show, t, capture.event);
@@ -777,7 +784,9 @@ export function start(
       sn = Math.sin(c.yaw),
       v = Math.max(0, c.u);
     const height =
-        rise(t, c.s) - t.project(c.x, c.z, c.s).d * Math.tan(t.bank(c.s)),
+        view === 1 && !post
+          ? models[player].g.position.y
+          : rise(t, c.s) - t.project(c.x, c.z, c.s).d * Math.tan(t.bank(c.s)),
       grade = slope(t, c.s);
     const rel = (x: number, y: number, z = 0) =>
       new V(
@@ -795,14 +804,13 @@ export function start(
       look = rel(0, 0.48);
       fov = tv ? 22 : 36;
     } else if (view === 1) {
-      const shake = cfg.lowMotion ? 0 : Math.sin(elapsed * 79) * v * 0.000024;
-      const y = 0.895 + cfg.eye / 100 + me.y - 0.059 + shake;
+      const y = 0.824 + cfg.eye / 100 + me.y - 0.059;
       eye = rel(
-        -0.159 + (cfg.lowMotion ? 0 : -me.ax * 0.00038),
+        0.404 + (cfg.lowMotion ? 0 : -me.ax * 0.00038),
         y,
         cfg.lowMotion ? 0 : clamp(me.az * 0.00034, -0.01, 0.01),
       );
-      look = rel(24, y - 2.55 + (cfg.stable ? 0 : me.pitch * 15));
+      look = rel(24, y - 3.7 + (cfg.stable ? 0 : me.pitch * 15));
       fov =
         (2 *
           Math.atan(Math.tan((cfg.fov * Math.PI) / 360) / camera.aspect) *
@@ -822,6 +830,14 @@ export function start(
     const snap = chase || cfg.lowMotion || view === 1 || post;
     camPosition.lerp(eye, snap ? 1 : 1 - Math.exp(-dt * 15));
     focus.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 20));
+    // Keep the chase camera on the track side of the fence.
+    if (view === 0 && !post) {
+      const p = t.project(camPosition.x, camPosition.z, me.s);
+      const max = t.data.width / 2 + barrierOffset(t.data) - 1.6;
+      const over = p.d - clamp(p.d, -max, max);
+      camPosition.x += over * Math.sin(p.yaw);
+      camPosition.z -= over * Math.cos(p.yaw);
+    }
     camera.position.copy(camPosition);
     camera.lookAt(focus);
     if (view === 1 && !cfg.stable && !cfg.lowMotion && !post)
@@ -902,7 +918,7 @@ export function start(
             pose.yaw += Math.PI * 2 * a;
         }
         model.g.visible =
-          i === player || Math.hypot(c.x - me.x, c.z - me.z) < 275;
+          i === player || Math.hypot(pose.x - me.x, pose.z - me.z) < 340;
         if (model.g.visible) {
           model.pose(pose, i === player && view === 1 && !finished);
           const bank = t.bank(pose.s);
@@ -931,6 +947,12 @@ export function start(
           ghost.g.rotation.x = t.bank(f.s);
         }
       }
+      // Follow the rendered chassis so camera and car share one interpolation.
+      const chassis = models[player].g;
+      const smooth = sample(me);
+      smooth.x = chassis.position.x;
+      smooth.z = chassis.position.z;
+      smooth.yaw = -chassis.rotation.y;
       cameraAt(
         frame?.[player] ||
           (finished && !cfg.lowMotion && !retired
@@ -943,7 +965,7 @@ export function start(
                         clamp(since / 3.4, 0, 1) ** 2),
                 ),
               }
-            : me),
+            : smooth),
         dt,
         finished,
       );
@@ -954,6 +976,8 @@ export function start(
       }
     }
     camera.updateMatrixWorld();
+    for (const model of models) model.chooseDetail(camera.position);
+    ghost?.chooseDetail(camera.position);
     cars.forEach((c, i) => {
       const tag = tags[i],
         dist = c.s - me.s;

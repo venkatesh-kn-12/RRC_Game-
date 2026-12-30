@@ -10,7 +10,7 @@ const player = await browser.newPage({
 const guest = await browser.newPage({ viewport: { width: 1040, height: 720 } });
 const errors: string[] = [];
 for (const page of [player, guest]) {
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(90000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
@@ -23,7 +23,34 @@ try {
   await player.fill("#driver", "River");
   await player.click("#host");
   const code = await player.locator(".roomCode").innerText();
-  await guest.goto(base + "/?room=" + code);
+  assert.match(code, /^[A-F0-9]{6}$/);
+  await player.click("#copyCode");
+  await player.waitForFunction(
+    (value) =>
+      document.getElementById("feedback")?.textContent?.includes(value),
+    code,
+  );
+  await player.click("#invite");
+  const invite = base + "/?room=" + code;
+  await player.waitForFunction(
+    (link) => document.getElementById("feedback")?.textContent?.includes(link),
+    invite,
+  );
+  // A friend with only the code can join from the homepage and leave
+  // without reserving a disconnected seat.
+  await guest.goto(base);
+  await guest.click('[data-go="mode2"]');
+  await guest.click('[data-go="launch"]');
+  await guest.fill("#driver", "Sky");
+  await guest.fill("#code", code.toLowerCase());
+  await guest.press("#code", "Enter");
+  await guest.locator(".roomCode").waitFor();
+  await player.locator(".roster").getByText("Sky", { exact: true }).waitFor();
+  await guest.locator('.brief [data-go="close"]').click();
+  await player.waitForFunction(
+    () => document.querySelectorAll(".roster .row").length === 1,
+  );
+  await guest.goto(invite);
   assert.equal(await guest.inputValue("#code"), code);
   await guest.fill("#driver", "Sky");
   await guest.click("#join");

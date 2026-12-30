@@ -48,6 +48,7 @@ dialog:has(.brief) > .row {
   margin: 0.44em 0;
 }
 .roomCode {
+  user-select: all;
   font-size: 1.68rem;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -165,7 +166,7 @@ dialog:has(.brief) > .row {
 .brief .hint:empty {
   display: none;
 }
-.invite code {
+.brief .hint code {
   display: block;
   font-size: 0.85em;
   user-select: all;

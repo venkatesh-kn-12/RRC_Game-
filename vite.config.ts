@@ -1,5 +1,7 @@
 ﻿import { defineConfig } from "vite";
 import type { Server } from "node:http";
+import { loadEnv } from "vite";
+import { webOrigin } from "./shared/hosting";
 import { rooms } from "./server/rooms";
 export default defineConfig({
   build: {
@@ -15,6 +17,22 @@ export default defineConfig({
     ],
   },
   plugins: [
+    {
+      name: "check-room-host",
+      apply: "build",
+      config(_, { mode }) {
+        const host = loadEnv(
+          mode,
+          process.cwd(),
+          "VITE_",
+        ).VITE_ROOM_SERVER?.trim();
+        if (host) webOrigin(host);
+        if (process.env.VERCEL === "1" && !host?.startsWith("https://"))
+          throw Error(
+            "Set VITE_ROOM_SERVER to your HTTPS room service before building on Vercel.",
+          );
+      },
+    },
     {
       name: "apex-rooms",
       configureServer(server) {

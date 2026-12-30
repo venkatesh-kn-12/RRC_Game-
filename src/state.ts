@@ -83,6 +83,8 @@ export let config = structuredClone(initial);
 export const builtins = tracks.length;
 try {
   Object.assign(config, JSON.parse(localStorage.apexSettings || "{}"));
+  // Settings saved by an older version may lack newer setup options.
+  config.setup = { ...structuredClone(initial.setup), ...config.setup };
   for (const data of JSON.parse(localStorage.apexTracks || "[]"))
     tracks.push(validate(data).data);
   if (location.hash.startsWith("#circuit=")) {

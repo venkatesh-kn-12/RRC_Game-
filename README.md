@@ -21,17 +21,16 @@ Open the local address Vite prints. A desktop browser with WebGL 2 and hardware 
 
 ## Race with friends
 
-1. On the host computer run `npm run lan` from the project directory. This builds the game, starts the room server and prints its LAN addresses. Use this only on a trusted network.
-2. Open the printed LAN address on the host. Other devices must be able to reach that address. A localhost link opens the recipient's own computer.
-3. Select **Multiplayer → Enter Lobby**. Enter your driver name, choose **Create room**, then **Change circuit**. Pick any of 26 real-world layouts, nine originals or three banked ovals. Choose laps, weather, contact, driving aids and AI competitors.
-4. Use **Copy invite**. Your friends can also open the same address and enter the six-character room code. Up to eight humans can join, plus up to twelve AI drivers.
-5. Everyone selects **Ready up** after the last settings change. The host selects **Start race**. The server starts a common countdown and computes the cars' movement.
+1. Open the same hosted game website. Choose **Multiplayer → Enter Lobby → Create room**. A name is optional.
+2. Choose the circuit, weather, laps, contact and bots. Select **Copy code** to send the six characters, or use **Copy invite** or **Share**.
+3. Friends open **Multiplayer** and paste the code, or follow the invite. Select **Join room**. The grid supports eight people and twelve bots.
+4. Everyone selects **Ready up** after the final settings change. The host selects **Start race**.
 
-For remote play across the internet, a reachable host serving both the web build and the /rooms WebSocket endpoint is required. This repository ships a local server. It does not provision hosting, enable port forwarding or configure a public service. Stop a running terminal server with Ctrl+C.
+See [Hosting ApexLab](docs/hosting.md) for the free Render Blueprint, an optional Vercel frontend and the production checks. Hosted players need no installation, account, shared Wi-Fi or network configuration. For a private LAN session only, the host can still run `npm run lan` on a trusted network and open a printed LAN address.
 
 ## Drive
 
-Start in **Circuits → Real circuits**. The red dot marks the start. Choose a route, then **Race Setup** to change conditions, laps or aids. **Garage** changes your paint and team. **Time Trial** can show your local best lap as a ghost. Use **Physics Lab** to watch a pilot and take over with the controls.
+Start in **Circuits → Real circuits**. The red dot marks the start. Choose a route, then **Race Setup** to change conditions, laps or brake help. **Garage** changes your paint and team. **Time Trial** can show your local best lap as a ghost. Use **Physics Lab** to watch a pilot and take over with the controls.
 
 | Input | Action |
 | --- | --- |
@@ -46,7 +45,7 @@ Start in **Circuits → Real circuits**. The red dot marks the start. Choose a r
 | Escape | Pause or open options |
 | Gamepad | Left stick steers, triggers control throttle and brake, Y cycles views, X resets, Start pauses |
 
-Begin with Assisted. Use the distance boards as landmarks. Brake while the car is straight and release pressure as you turn. Accelerate progressively as you unwind the steering. Try braking at the same point in rain to see how much grip changes. For less help, choose Realistic or Simulator. The line is an estimate and the car has an automatic gearbox.
+Use the distance boards as landmarks. Brake while the car is straight and release pressure as you turn. Accelerate progressively as you unwind the steering. Try braking at the same point in rain to see how much grip changes. Brake help is optional and off by default. The line is an estimate and the car has an automatic gearbox.
 
 ## Learn and train
 
@@ -70,4 +69,4 @@ Python is optional for regular players. For the Gym interface, install the packa
 
 [Driving](docs/phase-1.md) · [Academy](docs/phase-2.md) · [Training](docs/phase-3.md) · [Model races](docs/phase-4.md) · [RC Studio](docs/phase-5.md) · [Platform checks](docs/phase-6.md) · [Contributing](CONTRIBUTING.md) · [Decisions](DECISIONS.md) · [Changelog](CHANGELOG.md) · [Track sources and artwork](ASSETS.md) · [Third-party notices](THIRD_PARTY.md)
 
-Original code is MIT licensed. The venue data is CC BY 4.0. See [licence](LICENSE) and [credits](ASSETS.md) before redistributing.
+Original code is MIT licensed. The venue data and modified RB22 model are CC BY 4.0. See [licence](LICENSE) and [credits](ASSETS.md) before redistributing.

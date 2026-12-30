@@ -156,7 +156,6 @@ export function cinematic(
     cloth.rotation.x = gait * 0.14;
     figure.rotation.y = -1.97 - climb * 2.74;
     figure.visible = climb < 0.98;
-    car.head.visible = climb >= 0.98 && last !== "breath";
     helmet.position.set(
       0,
       1.66 + clamp(1 - (time - 4.5) / 1.17, 0, 1) * 0.56,
@@ -185,6 +184,7 @@ export function cinematic(
     state.rpm = 4100 + Math.sin(time * 5) * 720 + roll * 3200;
     for (const wheel of state.wheels) wheel.spin = state.x / 0.35;
     car.pose(state, last === "breath");
+    if (climb < 0.98) car.unoccupied();
     if (time >= 14.6)
       audio.update(state.rpm, roll * 5, 0, 0.04, last === "breath");
     key.intensity = shot.light;

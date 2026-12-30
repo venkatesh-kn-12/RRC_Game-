@@ -10,7 +10,8 @@ The repository's MIT licence covers original artwork and authored software to th
 | public/mode2.webp | Two cars at sunset | Original generated still, MIT |
 | public/ridge.webp | Panorama | Original generated still, MIT |
 | public/mark.svg and src/icons.ts | Mark, helmet, line icons and title lettering | Original vectors, MIT |
-| src/model.ts, src/cockpit.ts | Car body, livery, controls, gloves and wheel textures | Original procedural work, MIT |
+| public/models/rb22.bin | Player and opponent chassis, wheels, cockpit and steering meshes | Modified from Dave Love's RB22, CC BY 4.0. See below |
+| src/model.ts, src/livery.ts, src/cockpit.ts | Rigging code, fictional lettering, paint masks, helmet, instrument display and gloves | Original procedural work, MIT |
 | src/world.ts and src/film.ts | Road, scenery, crowds, driver and ceremony | Original procedural work, MIT |
 | sim/tracks.ts | Nine fictional layouts, three ovals and spline code | Original, MIT |
 | sim/venues.json | 26 resampled and scaled circuit outlines, direction, lengths, turn counts and estimated height profiles | Adaptations, CC BY 4.0. See attribution below |
@@ -18,6 +19,14 @@ The repository's MIT licence covers original artwork and authored software to th
 | src/sound.ts | Motor, noise, interaction and signal tones | Original Web Audio synthesis, MIT |
 
 No downloaded driver, team, game, sponsor, sound or typeface files are included. Interface and canvas captions resolve to installed system fonts. Three.js includes the MIT-licensed RoomEnvironment lighting helper, used to calculate a reflection map at runtime. See THIRD_PARTY.md for runtime package notices. The supplied screenshot informed sightlines, wheel layout and timing hierarchy. No screenshot pixels are included.
+
+## Formula car
+
+Model [“2026 Redbull RB22”](https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383) by Dave Love (@Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified. The mesh pack is excluded from the code's MIT licence. Keep this credit with the asset and its derivatives.
+
+The supplied FBX was converted to the simulation's coordinate system, scaled to the axles and collision envelope, separated into moving parts, and repacked with three simplified opponent versions. Original materials, UVs, sponsor graphics, number overlays and duplicate low-detail cockpit meshes were removed. All team graphics and surface finishes are generated locally. The source archive contained only the FBX and one rear-light image. The exporter does not use its referenced DDS files.
+
+To reproduce the shipped pack after `npm ci`, extract the supplied ZIP outside the repository and run `node tools/prepare-rb22.mjs "path/to/source/f1_2026_rb22.fbx"` from the project root. The game loads the bundled pack directly.
 
 ## Real circuits
 

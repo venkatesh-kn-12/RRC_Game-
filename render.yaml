@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: apexlab
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: MAX_ROOMS
+        value: "3"
+      - key: MAX_NEURAL_DRIVERS
+        value: "2"

@@ -4,19 +4,15 @@ import type { Car } from "../sim/physics";
 import { formatTime } from "./state";
 
 // Components use local wheel coordinates, with +z facing the driver's chest.
-export function cockpit(
-  body: T.Group,
-  coat: T.MeshPhysicalMaterial,
-  trim: T.MeshStandardMaterial,
-) {
-  const interior = new T.Group(),
-    rack = new T.Group(),
-    wheel = new T.Group();
-  body.add(interior);
-  interior.add(rack);
-  rack.add(wheel);
-  rack.position.set(0.315, 0.666, 0);
-  rack.rotation.y = -Math.PI / 2;
+export function cockpit(steering: T.Group, trim: T.MeshStandardMaterial) {
+  // Mount instruments and gloves on the FBX steering shaft, in its local frame.
+  const wheel = new T.Group();
+  wheel.rotation.y = -Math.PI / 2;
+  wheel.scale.setScalar(0.65);
+  wheel.position.x = -0.005;
+  steering.add(wheel);
+  const gloves = new T.Group();
+  wheel.add(gloves);
   const carbon = paint("#28282e", 0.43, 0.56),
     black = paint("#090a0e", 0.13, 0.67),
     steel = paint("#9698a1", 0.88, 0.32);
@@ -48,137 +44,6 @@ export function cockpit(
       ),
       m,
     );
-  for (const s of [-1, 1]) {
-    // Coaming, inner padding, outboard mirrors and curved aero fences.
-    const outline = [
-      [0.016, 0.727, s * 0.274],
-      [0.14, 0.705, s * 0.277],
-      [0.269, 0.717, s * 0.274],
-      [0.424, 0.742, s * 0.217],
-      [0.531, 0.731, s * 0.113],
-      [0.553, 0.728, 0],
-    ];
-    curve(interior, coat, outline, 0.052);
-    curve(
-      interior,
-      carbon,
-      outline.map(([x, y, z]) => [x - 0.046, y - 0.018, z * 0.956]),
-      0.042,
-    );
-    curve(
-      interior,
-      trim,
-      outline.map(([x, y, z]) => [x, y + 0.043, z + s * 0.027]),
-      0.003,
-    );
-    curve(
-      interior,
-      coat,
-      [
-        [0.061, 0.67, s * 0.414],
-        [0.234, 0.674, s * 0.356],
-        [0.345, 0.71, s * 0.311],
-        [0.482, 0.702, s * 0.179],
-      ],
-      0.071,
-    );
-    curve(
-      interior,
-      coat,
-      [
-        [0.082, 0.663, s * 0.316],
-        [0.21, 0.693, s * 0.435],
-        [0.434, 0.702, s * 0.56],
-        [0.522, 0.701, s * 0.675],
-      ],
-      0.015,
-    );
-    curve(
-      interior,
-      carbon,
-      [
-        [0.94, 0.434, s * 0.516],
-        [1.37, 0.764, s * 0.568],
-        [1.49, 0.78, s * 0.63],
-      ],
-      0.026,
-    );
-    curve(
-      interior,
-      coat,
-      [
-        [1.13, 0.67, s * 0.528],
-        [1.37, 0.767, s * 0.55],
-        [1.48, 0.779, s * 0.598],
-      ],
-      0.014,
-    );
-    curve(
-      interior,
-      carbon,
-      [
-        [0.48, 1.108, 0],
-        [0.486, 1.11, s * 0.18],
-        [0.416, 1.12, s * 0.39],
-        [0.25, 1.092, s * 0.56],
-      ],
-      0.063,
-    );
-    curve(
-      interior,
-      coat,
-      [
-        [0.46, 0.725, 0],
-        [0.46, 0.812, 0],
-        [0.472, 0.876, 0],
-      ],
-      0.019,
-    );
-    for (let j = 0; j < 3; j++) {
-      const bolt = rod(
-        interior,
-        steel,
-        [0.397, 0.756, s * (0.068 + j * 0.042)],
-        [0.393, 0.76, s * (0.068 + j * 0.042)],
-        0.005,
-      );
-      bolt.position.x -= 0.017;
-    }
-  }
-  // Contoured open grips around a lightweight wheel plate.
-  ball(interior, carbon, 0.481, 1.108, 0, 0.065, 0.063, 0.104);
-  ball(interior, black, 0.469, 1.067, 0, 0.043, 0.057, 0.04);
-  const shape = new T.Shape();
-  const corners = [
-    [-0.103, -0.117],
-    [-0.134, -0.081],
-    [-0.139, -0.038],
-    [-0.178, -0.035],
-    [-0.181, 0.067],
-    [-0.144, 0.108],
-    [-0.11, 0.128],
-    [0.11, 0.128],
-    [0.144, 0.108],
-    [0.181, 0.067],
-    [0.178, -0.035],
-    [0.139, -0.038],
-    [0.134, -0.081],
-    [0.103, -0.117],
-  ];
-  corners.forEach(([x, y], i) => {
-    i ? shape.lineTo(x, y) : shape.moveTo(x, y);
-  });
-  shape.closePath();
-  const geo = new T.ExtrudeGeometry(shape, {
-    depth: 0.024,
-    bevelSize: 0.005,
-    bevelThickness: 0.006,
-    bevelSegments: 3,
-  });
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, uv.getX(i) * 2.8, uv.getY(i) * 2.8);
-  mesh(wheel, geo, carbon, 0, 0, -0.02);
   const buttons = [
     "#15d29f",
     "#df2325",
@@ -247,17 +112,6 @@ export function cockpit(
     0.0108,
   );
   for (const s of [-1, 1]) {
-    curve(
-      wheel,
-      black,
-      [
-        [s * 0.135, 0.11, 0],
-        [s * 0.194, 0.066, 0],
-        [s * 0.191, -0.075, 0],
-        [s * 0.12, -0.094, 0],
-      ],
-      0.022,
-    );
     for (let i = 0; i < 4; i++) {
       const x = s * (0.123 + (i % 2) * 0.037),
         y = 0.087 - Math.floor(i / 2) * 0.048;
@@ -284,7 +138,7 @@ export function cockpit(
     // Padded racing gloves with individual finger sections, thumb and cuff piping.
     const x = 0.185 * s;
     rod(
-      wheel,
+      gloves,
       fabric,
       [s * 0.234, -0.203, 0.088],
       [x, -0.044, 0.038],
@@ -293,7 +147,7 @@ export function cockpit(
       16,
     );
     rod(
-      wheel,
+      gloves,
       black,
       [s * 0.209, -0.131, 0.066],
       [s * 0.203, -0.111, 0.061],
@@ -302,7 +156,7 @@ export function cockpit(
       20,
     );
     rod(
-      wheel,
+      gloves,
       trim,
       [s * 0.211, -0.136, 0.067],
       [s * 0.209, -0.132, 0.066],
@@ -310,11 +164,11 @@ export function cockpit(
       0.054,
       20,
     );
-    ball(wheel, fabric, x, -0.022, 0.032, 0.045, 0.082, 0.038);
+    ball(gloves, fabric, x, -0.022, 0.032, 0.045, 0.082, 0.038);
     for (let j = 0; j < 4; j++) {
       const y = 0.024 - j * 0.024;
       ball(
-        wheel,
+        gloves,
         black,
         s * (0.203 + j * 0.001),
         y,
@@ -324,7 +178,7 @@ export function cockpit(
         0.031,
       );
       curve(
-        wheel,
+        gloves,
         seam,
         [
           [s * 0.211, y + 0.008, 0.035],
@@ -335,7 +189,7 @@ export function cockpit(
       );
     }
     rod(
-      wheel,
+      gloves,
       black,
       [s * 0.174, 0.004, 0.047],
       [s * 0.138, 0.022, 0.039],
@@ -343,9 +197,9 @@ export function cockpit(
       0.014,
       12,
     );
-    ball(wheel, fabric, s * 0.141, 0.023, 0.04, 0.017, 0.016, 0.016);
+    ball(gloves, fabric, s * 0.141, 0.023, 0.04, 0.017, 0.016, 0.016);
     curve(
-      wheel,
+      gloves,
       seam,
       [
         [s * 0.179, 0.023, 0.064],
@@ -355,7 +209,7 @@ export function cockpit(
       0.0012,
     );
     curve(
-      wheel,
+      gloves,
       carbon,
       [
         [s * 0.156, -0.003, 0.057],
@@ -404,13 +258,33 @@ export function cockpit(
     return bulb;
   });
   batch(wheel);
-  batch(interior);
+  batch(gloves);
+  // The hands turn with the wheel. Keep the elbows down beside the seat.
+  const sleeves = [-1, 1].map((side) => ({
+    wrist: new V(side * 0.22, -0.162, 0.076),
+    elbow: new V(side * 0.31, -0.49, 0.57),
+    sleeve: mesh(gloves, new T.CylinderGeometry(0.052, 0.082, 1, 16), fabric),
+  }));
+  const up = new V(0, 1, 0),
+    shaft = new V(0, 0, 1),
+    delta = new V(),
+    end = new V();
+  function articulate() {
+    for (const { wrist, elbow, sleeve } of sleeves) {
+      end.copy(elbow).applyAxisAngle(shaft, steering.rotation.x);
+      delta.subVectors(wrist, end);
+      sleeve.position.lerpVectors(wrist, end, 0.5);
+      sleeve.scale.y = delta.length();
+      sleeve.quaternion.setFromUnitVectors(up, delta.normalize());
+    }
+  }
+
   let last = "";
   function draw(c: Car, startingFuel: number) {
-    wheel.rotation.z = -c.steer * 4.3;
     const lapTime = formatTime((c.tick - c.lapStart) / 240),
       speed = Math.round(c.u * 3.6);
-    const hash = lapTime.slice(0, -2) + "/" + speed + "/" + c.gear;
+    const rpm = Math.round(c.rpm);
+    const hash = lapTime.slice(0, -2) + "/" + speed + "/" + c.gear + "/" + rpm;
     if (hash === last) return;
     last = hash;
     lamps.forEach((l, i) => {
@@ -443,7 +317,7 @@ export function cockpit(
     label(72, 48, "L " + (c.lap + 1), 34);
     label(72, 92, String(Math.max(0, speed)), 48);
     label(72, 128, "KM/H", 24, "#d1d9df");
-    label(415, 45, String(c.rpm), 34, "#8ff4c0");
+    label(415, 45, String(rpm), 34, "#8ff4c0");
     label(422, 85, "RPM", 21);
     label(414, 127, lapTime, 29);
     const fuel = Math.round((c.fuel / (startingFuel || 1)) * 100);
@@ -460,5 +334,5 @@ export function cockpit(
     }
     lcd.needsUpdate = true;
   }
-  return { interior, draw };
+  return { draw, gloves, articulate };
 }

@@ -1,0 +1,8 @@
+# ApexLab car artwork and rendering
+
+- Use only the supplied RB22 geometry for the player and every bot. Use the same asset in the garage, multiplayer, replays, ghosts, benchmark and opening sequence. Keep the original archive and unprocessed artwork outside the shipped game.
+- Remove Red Bull, Ford and all real sponsor logos, including decals on tyres, cockpit controls and bodywork. Use different team colours, racing numbers and invented brands. Inspect both sides for reversed lettering.
+- Preserve full player mesh detail and high-resolution paint, cockpit and instrument textures on every quality setting. Generate lower-detail opponent geometry from that same source, share buffers and blend by camera distance without visible popping.
+- Fit the visual chassis to the existing physics size and pivot. Keep front steering, four independent wheel rotations and suspension travel, and the driver's steering wheel animated from the simulation. Do not change physics, handling, or AI to fit artwork.
+- Keep this credit visible and clickable in the garage and retain it in ASSETS.md with the modification history. Model [“2026 Redbull RB22”](https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383) by Dave Love (@Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified.
+- For changes to the car or its rendering, run `npm run verify` and exercise the browser game. Show renders and measured FPS with 1 and 20 cars before finishing. Report the GPU, resolution, quality, sample interval and whether all cars are in view. Use matching conditions for comparisons and check the cockpit, steering, mirrors and transitions in motion.

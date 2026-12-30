@@ -100,7 +100,7 @@ export function benchmark() {
       finish("Stopped. Completed laps are available below.");
     app.replaceChildren();
     try {
-      const { start } = await import("./race");
+      const start = await (await import("./race")).prepareRace();
       if (id !== runId) return;
       stop = start("benchmark", 0, (time) => {
         window.setTimeout(() => {

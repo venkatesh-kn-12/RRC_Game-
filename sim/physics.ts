@@ -1,9 +1,10 @@
-﻿import { sin, cos, atan, atan2, hypot } from "./math";
+import { sin, cos, atan, atan2, hypot } from "./math";
 import base from "./car.json";
 import { angle, Circuit, clamp, barrierOffset } from "./tracks";
 export const defaults = base;
 export type Setup = typeof base;
-export const assists = ["Arcade", "Assisted", "Realistic", "Simulator"];
+// Override legacy saved settings in both local races and multiplayer.
+export const playerAids = { assist: "Assisted", tc: true, abs: true } as const;
 export type Input = { steer: number; gas: number; brake: number };
 export const neutral = (): Input => ({ steer: 0, gas: 0, brake: 0 });
 const corner = () => ({
@@ -113,8 +114,10 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
     u = c.u,
     v = c.v,
     abs = Math.abs(u),
-    aids = assists.indexOf(cfg.assist),
-    steering = [0.94, 0.55, 0.1, 0][aids];
+    // Players get one handling model. The AI drivers keep the tuning that
+    // their pilot() was built for (botSetup).
+    bot = cfg.assist === "Realistic",
+    steering = bot ? 0.1 : 0;
   const err = angle(t.at(c.s + abs * 0.21).yaw - c.yaw),
     offset = -atan2(c.d, 12 + abs * 0.45);
   const lock = clamp(6.8 / cfg.rack / (1 + 0.00094 * u * u), 0.052, 0.54);
@@ -126,6 +129,7 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
     0.54,
   );
   const rate =
+    (bot ? 1 : 1.2) *
     clamp(lock * 6, 0.45, 1.78) *
     (Math.abs(want) < Math.abs(c.steer) ? 1.42 : 1);
   c.steer += clamp(want - c.steer, -h * rate, h * rate);
@@ -140,9 +144,18 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
     clamp(u * c.r * sin(bank), -5, 10);
   const wet = t.data.surface === "wet";
   const [grip, wear] = compounds[cfg.compound];
-  const gas = c.gas + clamp(clamp(input.gas, 0, 1) - c.gas, -h * 12, h * 6.5);
+  // Lift first for assisted braking. Manual braking always takes priority.
+  const assisted = cfg.brakeHelp && !bot;
+  const help =
+    assisted && u > 25 ? pilot(c, t, [], 1.08).brake : 0;
+  const wantBrake = Math.max(clamp(input.brake, 0, 1), c.gas > 0 ? 0 : help);
   const brake =
-    c.brake + clamp(clamp(input.brake, 0, 1) - c.brake, -h * 13, h * 16);
+    c.brake + clamp(wantBrake - c.brake, -h * 13, h * 16);
+  const wantGas = help > 0 ? 0 : clamp(input.gas, 0, 1);
+  const gas =
+    assisted && brake > 0
+      ? 0
+      : c.gas + clamp(wantGas - c.gas, -h * 12, h * 6.5);
   const rpm = abs * cfg.gears[c.gear - 1] * 27.28;
   c.shift = Math.max(0, c.shift - h);
   if (!c.shift) {
@@ -302,9 +315,7 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
         c.down * (cfg.balance - cfg.front) * cfg.wheelbase +
         (iz - ix) * c.r * c.rr)) /
     iy;
-  c.r +=
-    h *
-    ((mz + (ix - iy) * c.rr * c.pr) / iz - c.r * [2.5, 1, 0.25, 0.06][aids]);
+  c.r += h * ((mz + (ix - iy) * c.rr * c.pr) / iz - c.r * (bot ? 0.25 : 1));
   c.roll += h * c.rr;
   c.pitch += h * c.pr;
   [c.y, c.vy] = vertical(
@@ -317,6 +328,35 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
   c.u = Math.max(-2, u + h * (c.ax + v * c.r));
   c.v = v + h * (c.az - u * c.r);
   if (c.u < 0.08 && brake > 0.2 && Math.abs(c.v) < 0.2) c.u = 0;
+  // Stability: turn only as hard as the tyres can hold, and stop slides.
+  if (!bot) {
+    const hold =
+      c.wheels.reduce(
+        (sum, w) =>
+          sum +
+          (w.surface === "gravel"
+            ? 0.55
+            : w.surface === "grass"
+              ? 0.65
+              : w.surface === "kerb"
+                ? 0.9
+                : wet
+                  ? 0.7
+                  : 1),
+        0,
+      ) / 4;
+    const speed = Math.max(1, Math.abs(c.u));
+    const maxYaw = Math.min(
+      speed / 14,
+      ((15 + 0.004 * speed * speed) * hold) / speed,
+    );
+    const target = clamp(c.steer / lock, -1, 1) * maxYaw * Math.sign(c.u);
+    c.r += (target - c.r) * Math.min(1, h * 13);
+    c.v -= c.v * Math.min(1, h * 5 * hold);
+    // Never let the car swing round to face backwards.
+    const heading = angle(c.yaw - t.at(c.s).yaw);
+    if (Math.abs(heading) > 1 && heading * c.r > 0) c.r = 0;
+  }
   c.yaw = rnd(angle(c.yaw + c.r * h));
   const cs = cos(c.yaw),
     sn = sin(c.yaw);
@@ -423,17 +463,50 @@ export function pilot(c: Car, t: Circuit, others: Car[], skill = 1): Input {
       ) * skill,
     );
   }
+  const l = clamp(6 + v * 0.4, 8, 32),
+    cruising = speed >= v - 0.5;
+  let traffic = 0,
+    rivals = 0,
+    obstacle: Car | undefined,
+    separation = 0;
   for (const b of others) {
     if (b === c || b.done) continue;
-    const gap = b.s - s;
-    if (gap > -6 && gap < 30) {
-      lane = (c.id % 2 ? -1 : 1) * 2.4;
-      if (gap > 0 && gap < 12 && Math.abs(b.d - c.d) < 2.2)
-        speed = Math.min(speed, Math.max(b.u + (gap - 8) * 1.5, 3));
-    }
+    // Physical distance includes lapped cars on either side of the line.
+    const delta = b.s - s;
+    const gap = delta - t.length * Math.round(delta / t.length);
+    if (gap < -55 || gap > 55) continue;
+    traffic = Math.max(traffic, clamp((55 - Math.abs(gap)) / 35, 0, 1));
+    rivals++;
+    obstacle = b;
+    separation = gap;
+    if (gap <= 0 || Math.abs(b.d - c.d) > 2.65) continue;
+    // Leave a speed-dependent gap and anticipate the leader's braking.
+    const cushion = 7.2 + 0.055 * v;
+    const follow = b.u + (gap - cushion) * 1.2 + Math.min(0, b.ax) * 0.24;
+    speed = Math.min(speed, Math.max(1, follow));
   }
-  const l = clamp(6 + v * 0.4, 8, 32),
-    p = t.at(s + l, lane + (1 - skill) * sin(c.id + c.tick * 0.004) * 5);
+  lane += (1 - skill) * sin(c.id + c.tick * 0.004) * 5;
+  // Hold the grid side in a pack. Switch sides only with a clear straight.
+  let side = c.id % 2 ? -1 : 1;
+  let width = Math.min(2.45, t.data.width / 2 - 2.1);
+  if (rivals === 1 && obstacle) {
+    const committed = side * c.d < -0.75;
+    const canPass =
+      separation > 7 &&
+      cruising &&
+      v > obstacle.u + 1.5 &&
+      Math.abs(t.at(s + l).k) < 0.002;
+    if (side * obstacle.d > 0.8 && (committed || canPass)) side = -side;
+    const clearance = Math.max(3.2 - Math.abs(obstacle.d), 2.45);
+    width = Math.min(clearance, t.data.width / 2 - 1.8);
+  }
+  // Ease back toward the racing line after clearing the other car.
+  lane += (side * width - lane) * traffic;
+  if (traffic > 0 && Math.abs(c.d) < 3.3) {
+    const reach = clamp(150 / Math.max(1, v) - 1.2, 1.4, 4.9);
+    lane = clamp(lane, c.d - reach, c.d + reach);
+  }
+  const p = t.at(s + l, lane);
   const a = angle(atan2(p.z - c.z, p.x - c.x) - c.yaw);
   const lock = clamp(6.8 / 13 / (1 + 0.00094 * v * v), 0.052, 0.54);
   return {
@@ -463,6 +536,7 @@ export function advance(
   laps: number,
   skill: number,
   contact = true,
+  driverSetups?: readonly Setup[],
 ) {
   for (const c of cars) {
     if (c.done) continue;
@@ -491,7 +565,7 @@ export function advance(
       c,
       input ?? pilot(c, t, cars, skill),
       t,
-      input ? cfg : { ...botSetup, hz: cfg.hz },
+      input ? (driverSetups?.[c.id] ?? cfg) : { ...botSetup, hz: cfg.hz },
       draft,
     );
     if (c.lap >= laps) c.done = true;
