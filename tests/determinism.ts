@@ -46,6 +46,10 @@ try {
   );
   assert.equal(digest(actual.snapshots), digest(expected));
   assert.deepEqual(actual.snapshots, expected);
+  assert.ok(
+    actual.gl,
+    engine + " could not initialize WebGL2 on the test runner",
+  );
 } finally {
   await browser.close();
 }

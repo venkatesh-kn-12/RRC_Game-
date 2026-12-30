@@ -1,4 +1,4 @@
-import { launch } from "./engine";
+import { launch, softwareGL } from "./engine";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { grid, step } from "../sim/physics";
@@ -12,7 +12,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
 });
-page.setDefaultTimeout(20000);
+page.setDefaultTimeout(softwareGL ? 90000 : 20000);
 const click = (name: string) =>
   page
     .locator('[data-go="' + name + '"]:visible')
@@ -105,7 +105,11 @@ try {
   await page.waitForTimeout(2000);
   await shot("telemetry");
   await click("lab");
-  await page.waitForTimeout(4600);
+  await page.waitForFunction(
+    () =>
+      Number(document.querySelector(".speed")?.textContent) > 10 &&
+      document.querySelector(".debug")?.textContent?.includes("draws"),
+  );
   const debug = await page.locator(".debug").innerText();
   console.log(debug);
   const budget = debug.match(/(\d+) draws.*?([0-9]+)k tris/);
@@ -121,12 +125,20 @@ try {
   await shot("above");
   await page.keyboard.press("c");
   await page.keyboard.press("F3");
-  await page.locator(".result").waitFor({ timeout: 112000 });
+  // The game caps catch-up at 120 ms per frame. At 1 FPS, even a minute
+  // of simulation needs over eight minutes on a CPU renderer.
+  if (softwareGL) await page.setViewportSize({ width: 640, height: 360 });
+  await page
+    .locator(".result")
+    .waitFor({ timeout: softwareGL ? 660000 : 112000 });
+  if (softwareGL) await page.setViewportSize({ width: 1280, height: 720 });
   await shot("finish");
   await page.locator("#replay").click();
   await page.waitForTimeout(950);
   await shot("replay");
-  await page.locator(".result").waitFor();
+  await page
+    .locator(".result")
+    .waitFor({ timeout: softwareGL ? 180000 : 20000 });
   await click("Race");
   await click("Circuits");
   await click("track23");
@@ -134,7 +146,9 @@ try {
   await click("launch");
   await page.locator(".lights i").first().waitFor();
   await page.keyboard.down("w");
-  await page.waitForTimeout(7900);
+  await page.waitForFunction(
+    () => Number(document.querySelector(".speed")?.textContent) > 10,
+  );
   assert.ok(Number(await page.locator(".speed").innerText()) > 10);
   await page.keyboard.up("w");
   await page.keyboard.press("r");

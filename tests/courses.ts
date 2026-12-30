@@ -1,4 +1,4 @@
-import { launch } from "./engine";
+import { launch, softwareGL } from "./engine";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { tracks } from "../sim/tracks";
@@ -18,6 +18,7 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1366, height: 768 },
     });
+    if (softwareGL) page.setDefaultTimeout(90000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {

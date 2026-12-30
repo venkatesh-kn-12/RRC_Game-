@@ -72,6 +72,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Install virtual display and Mesa software GL
+        run: sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0
       - name: Compare state hashes and drive all scenarios
         env:
           APEX_BROWSER: ${{ matrix.engine }}
@@ -87,8 +89,8 @@ jobs:
           for u in "$APEX_URL/health" "$APEX_DEV/"; do
             curl --retry 15 --retry-delay 1 --retry-connrefused --fail "$u"
           done
-          npm run matrix
-          node --import tsx tests/devices.ts
+          xvfb-run -a npm run matrix
+          xvfb-run -a node --import tsx tests/devices.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:

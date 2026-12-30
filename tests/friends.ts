@@ -1,4 +1,4 @@
-import { launch } from "./engine";
+import { launch, softwareGL } from "./engine";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 const browser = await launch();
@@ -11,6 +11,12 @@ const guest = await browser.newPage({ viewport: { width: 1040, height: 720 } });
 const errors: string[] = [];
 for (const page of [player, guest]) {
   page.setDefaultTimeout(90000);
+  // Two software-rendered clients share the same runner. Use the game's
+  // low graphics preset while keeping both cameras and WebGL active.
+  if (softwareGL)
+    await page.addInitScript(() => {
+      localStorage.apexSettings ??= JSON.stringify({ quality: "Low" });
+    });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
@@ -82,12 +88,14 @@ try {
   await player.click("#ready");
   await player.waitForSelector("#start:enabled");
   await player.screenshot({ path: "artifacts/room.png" });
-  await player.click("#start");
-  await Promise.all(
-    [player, guest].map((page) =>
-      page.waitForSelector(".lights i", { timeout: 45000 }),
+  await Promise.all([
+    ...[player, guest].map((page) =>
+      page.waitForSelector(".lights i", {
+        timeout: softwareGL ? 90000 : 45000,
+      }),
     ),
-  );
+    player.click("#start"),
+  ]);
   await Promise.all([player.keyboard.down("w"), guest.keyboard.down("w")]);
   await Promise.all(
     [player, guest].map((page) =>

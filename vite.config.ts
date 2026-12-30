@@ -11,6 +11,8 @@ export default defineConfig({
   server: { watch: { ignored: ["**/.venv/**", "**/artifacts/**"] } },
   optimizeDeps: {
     include: [
+      // The inference worker is lazy. Discovering it mid-test reloads Vite's client.
+      "onnxruntime-web/wasm",
       "three",
       "three/examples/jsm/environments/RoomEnvironment.js",
       "three/examples/jsm/utils/BufferGeometryUtils.js",

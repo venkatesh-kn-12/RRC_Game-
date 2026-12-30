@@ -35,14 +35,26 @@ for (const engine of (
       {
         env: { ...process.env, APEX_BROWSER: engine },
         encoding: "utf8",
-        timeout: 330000,
+        // Software GL can take several seconds per frame. Bound the full lap
+        // and six-course sweep separately from the shorter UI checks.
+        timeout:
+          process.env.LIBGL_ALWAYS_SOFTWARE === "1" &&
+          (test === "browser" || test === "courses")
+            ? 900000
+            : 330000,
       },
     );
     writeFileSync(
       "artifacts/" + name + ".log",
       result.stdout + result.stderr + (result.error?.message || ""),
     );
-    if (result.status !== 0) failures++;
+    if (result.status !== 0) {
+      failures++;
+      console.error(
+        name,
+        (result.stderr || result.error?.message || result.stdout).slice(-1600),
+      );
+    }
     results[engine][test] = {
       pass: result.status === 0,
       seconds: (Date.now() - start) / 1000,
