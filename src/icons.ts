@@ -21,6 +21,7 @@ const paths: Record<string, string> = {
   cloud: "M6 17C0 17 1 9 6 9a6 6 0 0 1 12 0c6 0 6 8 0 8M9 19l-1 2m6-2-1 2",
   moon: "M21 15A10 10 0 0 1 9 3a10 10 0 1 0 12 12",
   full: "M8 3H3v5M16 3h5v5M3 16v5h5m8 0h5v-5",
+  shrink: "M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5",
   restart: "M3 4v6h6M3 10a9 9 0 1 1 1 7",
 };
 export function icon(name: string, size = 21) {

@@ -1,0 +1,9 @@
+{
+  "name": "ApexLab",
+  "short_name": "ApexLab",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#08090d",
+  "theme_color": "#090a0e",
+  "icons": [{ "src": "/mark.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -13,6 +13,7 @@
     "dev": "vite",
     "extension": "node extension/build.mjs",
     "e2e:extension": "tsx tests/extension.ts",
+    "e2e:controls": "tsx tests/controls.ts",
     "start": "node --import tsx server/play.ts",
     "build": "tsc && vite build && node server/compress.mjs",
     "test": "tsx --test tests/*.test.ts",

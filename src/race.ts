@@ -37,6 +37,7 @@ import { liveryAtlas } from "./livery";
 import { vehicle, V, flat } from "./model";
 import { lights, studio, buildTrack, rise, slope } from "./world";
 import { hud } from "./hud";
+import { fullscreenButton } from "./fullscreen";
 import { cinematic, celebration } from "./film";
 type Frame = Pick<Car, "d" | "x" | "z" | "yaw" | "u" | "gear" | "steer" | "s">;
 const sample = (c: Car): Frame => ({
@@ -399,6 +400,7 @@ function start(
         " of " +
         laps +
         '</p><div class="actions"><button class="primary" id="resume">Resume</button>' +
+        fullscreenButton("secondary") +
         (!online ? btn("launch", "Restart") : "") +
         (!online && !sandbox && !trial
           ? '<button class="secondary" id="retire">Retire</button>'
@@ -444,6 +446,7 @@ function start(
     if (id === "tear") wetUntil = elapsed + 5;
   }
   const { $, update } = hud(t, cars, me, laps, hz, action);
+  const touch = matchMedia("(any-pointer: coarse)");
   const tags = cars.map(() => {
     const el = document.createElement("div");
     el.className = "rival";
@@ -504,7 +507,9 @@ function start(
       b.setPointerCapture(e.pointerId);
       held.add(b.dataset.drive!);
     };
-    b.onlostpointercapture = () => held.delete(b.dataset.drive!);
+    b.oncontextmenu = (e) => e.preventDefault();
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = () =>
+      held.delete(b.dataset.drive!);
   }
   const down = (k: keyof typeof cfg.keys, code: string) =>
     Number(held.has(cfg.keys[k]) || held.has(code) || held.has(k));
@@ -523,11 +528,13 @@ function start(
       padButtons = pad.buttons.map((b) => b.pressed);
     }
     input.gas = Math.max(down("gas", "ArrowUp"), pad?.buttons[7]?.value || 0);
-    input.brake = Math.max(
-      down("brake", "ArrowDown"),
+    const pedal = down("brake", "ArrowDown");
+    const stop = Math.max(
       pad?.buttons[6]?.value || 0,
       Number(held.has("Space")),
     );
+    input.brake = Math.max(pedal, stop);
+    input.reverse = !!pedal && !stop && !paused && !watch;
     input.steer =
       Math.abs(axis) > 0.09
         ? axis
@@ -1132,8 +1139,8 @@ function start(
                 .map((i) => '<i class="' + (i < light ? "on" : "") + '"></i>')
                 .join("") +
               "</div><b>Hold " +
-              cfg.keys.gas.replace("Key", "") +
-              " or ↑ to launch</b>"
+              (touch.matches ? "Gas" : cfg.keys.gas.replace("Key", "") + " or ↑") +
+              " to launch</b>"
             : "";
       $("visor").hidden = view !== 1 || finished;
       $("visor").classList.toggle(
@@ -1159,12 +1166,16 @@ function start(
           nextCaption = elapsed + 20;
         }
       }
-      $("cap").textContent =
-        elapsed < until
-          ? caption
-          : !finished && me.u < 3 && !count
-            ? "↑ Accelerate   ·   ← → Steer   ·   C Camera   ·   R Reset"
-            : "";
+      let hint = "";
+      if (!finished && !count && me.u < 3) {
+        if (me.gear < 0)
+          hint = touch.matches ? "Gas to drive forward" : "Reverse · ↑ to drive forward";
+        else
+          hint = touch.matches
+            ? "Hold Brake for reverse"
+            : "↑ Accelerate   ·   Hold ↓ to reverse   ·   R Reset";
+      }
+      $("cap").textContent = elapsed < until ? caption : hint;
       lastHud = elapsed;
     }
     if (prevGear !== me.gear) {
@@ -1173,7 +1184,7 @@ function start(
     }
     audio.update(
       finished ? 0 : count ? 3600 + input.gas * 4600 : me.rpm,
-      finished ? 0 : me.u,
+      finished ? 0 : Math.abs(me.u),
       sliding ? 0.55 : 0,
       finished ? 0.75 : crowd * (0.29 + Math.abs(amplitude[audience.state])),
       view === 1,

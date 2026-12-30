@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tracks, Circuit } from "../sim/tracks";
-import { advance, grid, neutral, step, reset, defaults } from "../sim/physics";
+import {
+  advance,
+  botSetup,
+  grid,
+  neutral,
+  step,
+  reset,
+  defaults,
+} from "../sim/physics";
 function sample(
   s: number,
   u: number,
@@ -27,6 +35,60 @@ test("less longitudinal grip on a wet straight", () => {
   const dry = sample(0, 55, false, 0, 0, 1),
     wet = sample(0, 55, true, 0, 0, 1);
   assert.ok(wet.u > dry.u + 1);
+});
+test("holding brake with a reverse request stops first and backs up under power", () => {
+  const t = new Circuit(tracks[0]);
+  const back = { ...neutral(), brake: 1, reverse: true };
+  for (const brakeHelp of [false, true]) {
+    const c = grid(t);
+    const setup = { ...defaults, brakeHelp };
+    c.u = 16;
+    for (let i = 0; i < 2 * setup.hz && c.u > 0; i++) {
+      step(c, back, t, setup);
+      assert.ok(c.gear > 0);
+    }
+    assert.equal(c.u, 0);
+    const stopped = c.s;
+    for (let i = 0; i < 0.2 * setup.hz; i++) step(c, back, t, setup);
+    assert.equal(c.gear, 1);
+    for (let i = 0; i < 2 * setup.hz; i++) step(c, back, t, setup);
+    assert.equal(c.gear, -1);
+    assert.ok(c.u < -5 && c.u >= -8 && c.s < stopped);
+    assert.ok(c.wheels.every((w) => w.omega < 0));
+    assert.equal(c.lap, 0);
+    assert.equal(c.cp, 0);
+    for (let i = 0; i < setup.hz; i++) {
+      step(c, { ...neutral(), gas: 1 }, t, setup);
+      if (c.u < -0.08) assert.equal(c.gear, -1);
+    }
+    assert.equal(c.gear, 1);
+    assert.ok(c.u > 2);
+  }
+});
+
+test("plain braking and AI never request reverse, release and reset clear it", () => {
+  const t = new Circuit(tracks[0]);
+  const brake = { ...neutral(), brake: 1 };
+  const back = { ...brake, reverse: true };
+  const c = grid(t);
+  const bot = grid(t, 1);
+  for (let i = 0; i < defaults.hz; i++) {
+    step(c, brake, t);
+    step(bot, back, t, botSetup);
+  }
+  assert.equal(c.gear, 1);
+  assert.equal(bot.gear, 1);
+  for (let i = 0; i < defaults.hz; i++) step(c, back, t);
+  assert.equal(c.gear, -1);
+  for (let i = 0; i < defaults.hz; i++) step(c, neutral(), t);
+  assert.equal(c.gear, 1);
+  assert.ok(Math.abs(c.u) < 0.08);
+  for (let i = 0; i < defaults.hz; i++) step(c, back, t);
+  reset(c, t);
+  assert.equal(c.gear, 1);
+  assert.equal(c.reverseHold, 0);
+  assert.equal(c.u, 0);
+  assert.equal(c.gas, 0);
 });
 test("combined slip takes lateral force away under heavy braking", () => {
   const coast = sample(0, 49, false, 0, 0.76),

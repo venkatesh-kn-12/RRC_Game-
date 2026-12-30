@@ -207,6 +207,14 @@ nav .active:after {
 .tools > button {
   color: #d6d8df;
 }
+@media (max-width: 1100px) {
+  .tools .driver span {
+    display: none;
+  }
+  nav {
+    gap: 1.65vw;
+  }
+}
 .tools .driver {
   padding-left: 1.7vw;
   border-left: 1px solid var(--line);
@@ -1044,5 +1052,28 @@ output {
   .catalog .filter button {
     font-size: 0.83rem;
     padding: 0 0.8rem;
+  }
+}
+@media (any-pointer: coarse) {
+  header {
+    padding-left: max(var(--pad), env(safe-area-inset-left));
+    padding-right: max(var(--pad), env(safe-area-inset-right));
+    padding-top: env(safe-area-inset-top);
+    height: calc(var(--head) + env(safe-area-inset-top));
+  }
+  .tools {
+    gap: 0;
+  }
+  .tools > button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 375px) {
+  .tools .driver {
+    display: none;
+  }
+  nav button {
+    font-size: 0.8rem;
   }
 }

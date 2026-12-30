@@ -282,7 +282,7 @@ export function cockpit(steering: T.Group, trim: T.MeshStandardMaterial) {
   let last = "";
   function draw(c: Car, startingFuel: number) {
     const lapTime = formatTime((c.tick - c.lapStart) / 240),
-      speed = Math.round(c.u * 3.6);
+      speed = Math.round(Math.abs(c.u) * 3.6);
     const rpm = Math.round(c.rpm);
     const hash = lapTime.slice(0, -2) + "/" + speed + "/" + c.gear + "/" + rpm;
     if (hash === last) return;
@@ -313,9 +313,9 @@ export function cockpit(steering: T.Group, trim: T.MeshStandardMaterial) {
       ctx.font = "bold " + size + "px Arial";
       ctx.fillText(text, x, y);
     }
-    label(256, 135, String(c.gear), 152);
+    label(256, 135, c.gear < 0 ? "R" : String(c.gear), 152);
     label(72, 48, "L " + (c.lap + 1), 34);
-    label(72, 92, String(Math.max(0, speed)), 48);
+    label(72, 92, String(speed), 48);
     label(72, 128, "KM/H", 24, "#d1d9df");
     label(415, 45, String(rpm), 34, "#8ff4c0");
     label(422, 85, "RPM", 21);

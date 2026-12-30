@@ -34,7 +34,8 @@ Start in **Circuits → Real circuits**. The red dot marks the start. Choose a r
 
 | Input | Action |
 | --- | --- |
-| W / S or ↑ / ↓ | Accelerate / brake |
+| W or ↑ | Accelerate forward, including after reversing |
+| S or ↓ | Brake, then hold for 0.3 seconds at a stop to reverse |
 | A / D or ← / → | Steer |
 | Space | Skip the intro or brake while driving |
 | C | Cycle Driver, Top and Chase |
@@ -44,6 +45,8 @@ Start in **Circuits → Real circuits**. The red dot marks the start. Choose a r
 | T | Clear the visor |
 | Escape | Pause or open options |
 | Gamepad | Left stick steers, triggers control throttle and brake, Y cycles views, X resets, Start pauses |
+
+On a phone, steer with the arrows and hold **Gas** to accelerate. Hold **Brake** through a stop to reverse, then release to stop backing up. Tap **Reset** above the track to return to the road. Use the four-corner button in the menu, race toolbar or pause menu to enter or exit fullscreen. If the browser blocks fullscreen, try **Add to Home Screen** and launch ApexLab as an app.
 
 Use the distance boards as landmarks. Brake while the car is straight and release pressure as you turn. Accelerate progressively as you unwind the steering. Try braking at the same point in rain to see how much grip changes. Brake help is optional and off by default. The line is an estimate and the car has an automatic gearbox.
 

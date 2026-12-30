@@ -322,6 +322,7 @@ export function rooms(
           driver.input = {
             gas: bounded(m.gas, 0, 1),
             brake: bounded(m.brake, 0, 1),
+            reverse: m.reverse === true,
             steer: bounded(m.steer, -1, 1),
           };
         } else if (m.cmd === "reset" && Date.now() - driver.lastReset > 3000) {

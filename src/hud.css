@@ -134,6 +134,11 @@
 .raceBar button {
   background: #080a10bb;
 }
+.raceBar .reset {
+  aspect-ratio: auto;
+  padding: 0 0.68em;
+  gap: 0.4em;
+}
 .lights {
   position: absolute;
   top: 20%;
@@ -260,34 +265,6 @@
 .result canvas {
   width: 100%;
 }
-@media (pointer: coarse) {
-  .touch {
-    display: flex;
-    position: absolute;
-    bottom: 1em;
-    left: 1em;
-    right: 1em;
-    justify-content: space-between;
-    gap: 0.6em;
-  }
-  .touch button {
-    width: 16vw;
-    min-height: 54px;
-    touch-action: none;
-    user-select: none;
-    background: #0a0b12ac;
-  }
-  .touch button:nth-child(3) {
-    margin-left: auto;
-  }
-  .dash,
-  .map {
-    bottom: 88px;
-  }
-  .cap {
-    bottom: 90px;
-  }
-}
 @media (max-width: 750px), (max-height: 560px) {
   .hud {
     font-size: 11px;
@@ -363,4 +340,133 @@
 }
 .movie .subtitle:empty {
   display: none;
+}
+@media (any-pointer: coarse) {
+  .hud {
+    --pedal: clamp(58px, 15dvh, 86px);
+    --bottom: max(12px, env(safe-area-inset-bottom));
+    --left: max(12px, env(safe-area-inset-left));
+    --right: max(12px, env(safe-area-inset-right));
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+  }
+  .hud .raceBar {
+    top: max(8px, env(safe-area-inset-top));
+    opacity: 1;
+    gap: 5px;
+  }
+  .hud .raceBar button {
+    height: 44px;
+    min-width: 44px;
+    font-size: 13px;
+    touch-action: manipulation;
+  }
+  .hud .raceBar svg {
+    width: 20px;
+  }
+  .touch {
+    display: flex;
+    position: absolute;
+    bottom: var(--bottom);
+    left: var(--left);
+    right: var(--right);
+    gap: clamp(6px, 1.3vw, 14px);
+  }
+  .touch button {
+    height: var(--pedal);
+    width: min(19vw, 108px);
+    touch-action: none;
+    border: 1px solid #ffffff75;
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 #ffffff20, 0 3px 10px #0003;
+    background: #0a0b12c9;
+    font-size: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch [data-drive="brake"] {
+    margin-left: auto;
+    background: #8c161ce0;
+    border-color: #ff746c;
+  }
+  .hud:not(.reversing) [data-drive="brake"] span:last-child,
+  .reversing [data-drive="brake"] span:first-child {
+    display: none;
+  }
+  .reversing [data-drive="brake"] {
+    background: #914304ed;
+    border-color: #ffcb68;
+  }
+  .touch small {
+    display: block;
+    margin-top: 2px;
+    font-size: 10px;
+    color: #ffdedb;
+  }
+  .touch [data-drive="gas"] {
+    background: #065844df;
+    border-color: #59eaba;
+  }
+  .touch button:active {
+    filter: brightness(1.65);
+    border-color: white;
+  }
+  .hud .dash,
+  .hud .map {
+    bottom: calc(var(--bottom) + var(--pedal) + 9px);
+  }
+  .hud .cap {
+    bottom: calc(var(--bottom) + var(--pedal) / 2);
+    transform: translate(-50%, 50%);
+    max-width: 30vw;
+    white-space: normal;
+  }
+  .hud .map,
+  .hud .tower {
+    left: var(--left);
+  }
+  .hud .dash,
+  .hud .lap {
+    right: var(--right);
+  }
+  .hud .lap,
+  .hud .tower {
+    top: max(8px, env(safe-area-inset-top));
+  }
+}
+@media (any-pointer: coarse) and (max-width: 720px) {
+  .hud .raceBar {
+    top: calc(max(8px, env(safe-area-inset-top)) + 64px);
+  }
+  .hud .tower .order {
+    display: none;
+  }
+  .hud .tower h3 {
+    margin: 0;
+    border: 0;
+  }
+  .hud .lights {
+    top: calc(max(8px, env(safe-area-inset-top)) + 114px);
+  }
+  .hud .cap {
+    bottom: calc(var(--bottom) + var(--pedal) + 110px);
+    transform: translateX(-50%);
+    max-width: 90vw;
+  }
+  .hud.onboard .cap {
+    bottom: calc(var(--bottom) + var(--pedal) + 15px);
+    max-width: 48vw;
+  }
+  .hud.onboard .map {
+    width: 20vw;
+  }
+}
+@media (any-pointer: coarse) and (max-height: 440px) {
+  .hud .dash > :not(:first-child) {
+    display: none;
+  }
+  .hud .map {
+    width: 108px;
+  }
 }

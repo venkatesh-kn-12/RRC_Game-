@@ -1,10 +1,12 @@
 import { config, esc, formatTime, names, teams } from "./state";
 import { app, tool, btn } from "./main";
+import { fullscreenButton } from "./fullscreen";
+import { icon } from "./icons";
 import { type Car } from "../sim/physics";
 import { Circuit, clamp } from "../sim/tracks";
 import { net } from "./lobby";
-import "./hud.css";
 import "./onboard.css";
+import "./hud.css";
 export function hud(
   t: Circuit,
   cars: Car[],
@@ -15,9 +17,20 @@ export function hud(
 ) {
   app.innerHTML = `<section class="hud">
  <div class="visor" hidden></div><div class="tower hudBox"></div><div class="lap hudBox"></div>
- <div class="raceBar">${tool("view", "camera", "Switch camera (C)", "square")}${tool("lab", "tune", "Physics lab (L)", "square")}${tool("pause", "pause", "Pause", "square")}</div>
+ <div class="raceBar">
+   ${tool("view", "camera", "Switch camera (C)", "square")}
+   <button data-go="reset" class="square reset" title="Reset on track">${icon("restart")}<span>Reset</span></button>
+   ${tool("lab", "tune", "Physics lab (L)", "square")}
+   ${fullscreenButton("square")}
+   ${tool("pause", "pause", "Pause", "square")}
+ </div>
  <canvas width="550" height="360" class="map"></canvas><div class="dash hudBox"></div>
- <div class="touch">${["Left", "Right", "Brake", "Gas"].map((k) => '<button data-drive="' + k.toLowerCase() + '" class="secondary">' + k + "</button>").join("")}</div>
+ <div class="touch">
+   <button data-drive="left" aria-label="Steer left">${icon("prev", 30)}</button>
+   <button data-drive="right" aria-label="Steer right">${icon("next", 30)}</button>
+   <button data-drive="brake" aria-label="Brake, hold to reverse"><span>Brake<small>Hold for R</small></span><span>R<small>Reverse</small></span></button>
+   <button data-drive="gas">Gas</button>
+ </div>
  <div class="lights"></div><div class="cap"></div>
  <div class="panel lab" hidden><div class="row"><h3>Physics Lab</h3>${tool("lab", "close", "Close lab")}</div><canvas width="660" height="540"></canvas><div id="values"></div><div class="actions">${btn("auto", "Toggle auto drive")}${btn("Race", "Exit")}</div></div>
  <div class="hudBox debug" hidden></div><section class="result panel" hidden></section></section>`;
@@ -173,7 +186,7 @@ export function hud(
       col +
       '"></i></div>';
     $("dash").innerHTML =
-      `<div class="row"><b class="gear">${me.gear}</b><div><b class="speed">${Math.max(0, Math.round(me.u * 3.6))}</b> km/h</div></div><div class="rev">${bar(me.rpm / 13000, "red")}</div>
+      `<div class="row"><b class="gear">${me.gear < 0 ? "R" : me.gear}</b><div><b class="speed">${Math.round(Math.abs(me.u) * 3.6)}</b> km/h</div></div><div class="rev">${bar(me.rpm / 13000, "red")}</div>
  <div class="row"><small>GAS</small><div style="flex:1">${bar(me.gas, config.contrast ? "#6ecaff" : "#36dd98")}</div><small>BRK</small><div style="flex:1">${bar(me.brake, "#ff433a")}</div></div>
  <div class="steer"><i style="left:${45 + me.steer * 80}%"></i></div><div class="row"><small>${Math.round(temp)}°C · ${Math.round(wear * 100)}% wear</small><small>${auto ? "AUTO" : ["Chase", "Driver", "Top"][view]}</small></div>`;
     ctx.clearRect(0, 0, 550, 360);
@@ -203,6 +216,7 @@ export function hud(
       ctx.stroke();
     }
     $("hud").classList.toggle("onboard", view === 1);
+    $("hud").classList.toggle("reversing", me.gear < 0);
     if (view === 1) {
       const slots = t.data.checkpoints.length + 1;
       const text = $("tower").querySelector("h3")!;

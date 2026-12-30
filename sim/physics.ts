@@ -5,8 +5,15 @@ export const defaults = base;
 export type Setup = typeof base;
 // Override legacy saved settings in both local races and multiplayer.
 export const playerAids = { assist: "Assisted", tc: true, abs: true } as const;
-export type Input = { steer: number; gas: number; brake: number };
+export type Input = {
+  steer: number;
+  gas: number;
+  brake: number;
+  reverse?: boolean;
+};
 export const neutral = (): Input => ({ steer: 0, gas: 0, brake: 0 });
+const reverseSpeed = 8; // m/s
+const reverseRatio = 12.4;
 const corner = () => ({
   load: 0,
   travel: 0,
@@ -47,6 +54,7 @@ export function grid(t: Circuit, id = 0, cfg = base, laps = 1) {
     steer: 0,
     feedback: 0,
     gear: 1,
+    reverseHold: 0,
     rpm: 4200,
     shift: 0,
     fuel: Math.max(cfg.fuel, Math.ceil(t.length * laps * 0.00085 + 2)),
@@ -72,6 +80,7 @@ const rnd = (v: number) => Math.round(v * 1e9) / 1e9;
 export function reset(c: Car, t: Circuit, cfg = base) {
   const s = Math.min(c.s, (c.lap + 1) * t.length - 6),
     p = t.at(s);
+  if (c.gear < 0) c.gas = c.brake = 0;
   Object.assign(c, {
     ...p,
     s,
@@ -87,6 +96,7 @@ export function reset(c: Car, t: Circuit, cfg = base) {
     rr: 0,
     steer: 0,
     gear: 1,
+    reverseHold: 0,
     shift: 0,
     damage: 0,
   });
@@ -144,21 +154,44 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
     clamp(u * c.r * sin(bank), -5, 10);
   const wet = t.data.surface === "wet";
   const [grip, wear] = compounds[cfg.compound];
+  // Only an explicit driver request can select R. A brake command alone
+  // (including an online disconnect) must always bring the car to rest.
+  const backing =
+    !bot && input.reverse === true && input.brake > 0 && input.gas === 0;
+  c.reverseHold = backing && c.gear > 0 && abs < 0.08 ? c.reverseHold + h : 0;
+  if (c.gear > 0 && c.reverseHold >= 0.3) {
+    c.gear = -1;
+    c.gas = c.brake = 0;
+    c.shift = cfg.shift;
+  } else if (c.gear < 0 && !backing && u >= -0.08) {
+    c.gear = 1;
+    c.gas = c.brake = 0;
+    c.shift = cfg.shift;
+  }
+  const reverse = c.gear < 0;
+  const direction = reverse ? -1 : 1;
   // Lift first for assisted braking. Manual braking always takes priority.
   const assisted = cfg.brakeHelp && !bot;
   const help =
     assisted && u > 25 ? pilot(c, t, [], 1.08).brake : 0;
-  const wantBrake = Math.max(clamp(input.brake, 0, 1), c.gas > 0 ? 0 : help);
+  const wantBrake = reverse
+    ? Number(!backing)
+    : Math.max(clamp(input.brake, 0, 1), c.gas > 0 ? 0 : help);
   const brake =
     c.brake + clamp(wantBrake - c.brake, -h * 13, h * 16);
-  const wantGas = help > 0 ? 0 : clamp(input.gas, 0, 1);
+  // Feather the throttle near the reverse speed limit. Releasing the
+  // pedal or pressing Gas brakes to a stop before first gear engages.
+  const wantGas = reverse
+    ? 0.32 * clamp(reverseSpeed + u, 0, 1)
+    : help > 0 ? 0 : clamp(input.gas, 0, 1);
   const gas =
-    assisted && brake > 0
+    (assisted || reverse) && brake > 0
       ? 0
       : c.gas + clamp(wantGas - c.gas, -h * 12, h * 6.5);
-  const rpm = abs * cfg.gears[c.gear - 1] * 27.28;
+  const ratio = reverse ? -reverseRatio : cfg.gears[c.gear - 1];
+  const rpm = abs * Math.abs(ratio) * 27.28;
   c.shift = Math.max(0, c.shift - h);
-  if (!c.shift) {
+  if (!reverse && !c.shift) {
     const next = clamp(c.gear + (rpm > 12100 ? 1 : rpm < 8600 ? -1 : 0), 1, 8);
     if (next !== c.gear) {
       c.gear = next;
@@ -173,7 +206,7 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
   const drive =
     c.shift || rpm > cfg.limiter || c.fuel <= 0
       ? 0
-      : (tq * gas * cfg.gears[c.gear - 1] * 0.92) / 0.35;
+      : (tq * gas * ratio * 0.92) / 0.35;
   c.fuel = Math.max(0, c.fuel - h * (0.001 + gas * 0.034));
   c.down =
     cfg.downforce *
@@ -256,14 +289,14 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
         : (1 - gas) * clamp(abs / 8, 0, 1) * (85 + c.rpm * 0.018);
     const long =
       thrust -
-      Math.min(
+      direction * Math.min(
         braking + engineBrake,
-        Math.max(0, (m * vx) / (4 * h) + thrust),
+        Math.max(0, direction * ((m * vx) / (4 * h) + thrust)),
       ) -
       (gap > 0 ? (gap > 3 ? 250 : 95) : 26) * clamp(vx, -1, 1);
     // Quasi-static contact patch with compliant wheelspin beyond the peak.
     const over = long / Math.max(10, peak),
-      controlled = long > 0 ? cfg.tc : cfg.abs;
+      controlled = direction * long > 0 ? cfg.tc : cfg.abs;
     w.ratio =
       clamp(over * 0.1, -0.1, 0.1) +
       (controlled
@@ -325,9 +358,9 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
     m,
     h,
   );
-  c.u = Math.max(-2, u + h * (c.ax + v * c.r));
+  c.u = Math.max(reverse ? -reverseSpeed : -2, u + h * (c.ax + v * c.r));
   c.v = v + h * (c.az - u * c.r);
-  if (c.u < 0.08 && brake > 0.2 && Math.abs(c.v) < 0.2) c.u = 0;
+  if (direction * c.u < 0.08 && brake > 0.2 && Math.abs(c.v) < 0.2) c.u = 0;
   // Stability: turn only as hard as the tyres can hold, and stop slides.
   if (!bot) {
     const hold =

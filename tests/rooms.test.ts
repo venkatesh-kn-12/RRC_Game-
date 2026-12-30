@@ -69,6 +69,18 @@ test(
       );
       assert.equal(snapshot.self.gas, 1);
       assert.ok(snapshot.self.s < 1);
+      const backing = await ask(
+        c,
+        { cmd: "drive", gas: 0, steer: 0, brake: 1, reverse: true },
+        (p) => p.self?.u < -1,
+      );
+      assert.equal(backing.self.gear, -1);
+      const stopped = await ask(
+        c,
+        { cmd: "drive", gas: 0, steer: 0, brake: 1, reverse: "false" },
+        (p) => p.self?.gear === 1 && p.self.u === 0,
+      );
+      assert.ok(stopped.self.s < backing.self.s);
     } finally {
       for (const c of ws.clients) c.terminate();
       server.close();

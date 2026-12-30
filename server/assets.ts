@@ -3,6 +3,7 @@ const types = new Map([
   ["wasm", "application/wasm"],
   ["onnx", "application/octet-stream"],
   ["json", "application/json"],
+  ["webmanifest", "application/manifest+json"],
   ["html", "text/html; charset=utf-8"],
   ["webp", "image/webp"],
   ["js", "text/javascript; charset=utf-8"],

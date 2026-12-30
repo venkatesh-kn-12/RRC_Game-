@@ -1,4 +1,5 @@
 import { icon, display, helmet } from "./icons";
+import { fullscreenButton, toggleFullscreen } from "./fullscreen";
 import { roomCode } from "../shared/hosting";
 import {
   config as cfg,
@@ -38,7 +39,7 @@ function style() {
   document.body.classList.toggle("contrast", cfg.contrast);
 }
 function header() {
-  return `<header>${logo}<nav>${pages.map((p) => btn(p, p, p === page ? "active" : "")).join("")}</nav><div class="tools">${tool("sound", cfg.mute ? "mute" : "sound", cfg.mute ? "Unmute" : "Mute")}${tool("settings", "gear", "Settings")}${btn("profile", helmet + "<span>" + esc(cfg.driver) + "</span>" + icon("down", 15), "driver")}</div></header>`;
+  return `<header>${logo}<nav>${pages.map((p) => btn(p, p, p === page ? "active" : "")).join("")}</nav><div class="tools">${fullscreenButton()}${tool("sound", cfg.mute ? "mute" : "sound", cfg.mute ? "Unmute" : "Mute")}${tool("settings", "gear", "Settings")}${btn("profile", helmet + "<span>" + esc(cfg.driver) + "</span>" + icon("down", 15), "driver")}</div></header>`;
 }
 export function popup(title: string, body: string, close = true) {
   modal.innerHTML = `<div class="row"><h2>${title}</h2>${close ? tool("close", "close", "Close", "square") : ""}</div>${body}`;
@@ -184,14 +185,14 @@ function settings() {
 function controls() {
   popup(
     "Controls",
-    "<p>Arrow keys also work. Use a gamepad’s left stick, triggers, Y for the camera, X to reset and Start to pause.</p>" +
+    "<p>Hold Brake or ↓ after stopping to reverse. Press Gas or ↑ to drive forward. Space only brakes. Tap Reset to return to the track.</p><p>On a gamepad use the left stick, triggers, Y for the camera, X to reset and Start to pause.</p>" +
       Object.entries(cfg.keys)
         .map(
           ([k, v], i) =>
             '<div class="field">' +
             [
               "Accelerate",
-              "Brake",
+              "Brake / reverse",
               "Steer left",
               "Steer right",
               "Camera",
@@ -305,6 +306,7 @@ function garage() {
 let generation = 0;
 export async function go(action: string) {
   if (!action) return;
+  if (action === "fullscreen") return toggleFullscreen(notice);
   if (action === "close") {
     modal.close();
     binding = "";
