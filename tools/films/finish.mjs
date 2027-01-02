@@ -28,8 +28,8 @@ function verify(path, phone, movie) {
     ]),
   );
   const [s, a] = streams;
-  const width = movie ? 1280 : 768,
-    height = movie ? 720 : 432;
+  const width = movie || grid ? 1280 : 768,
+    height = movie || grid ? 720 : 432;
   if (
     s.codec_name !== "h264" ||
     s.width !== (phone ? height : width) ||
@@ -86,7 +86,12 @@ for (const orientation of ["wide", "phone"]) {
     file,
   );
   verify(file, phone, true);
-  if (!grid) {
+  if (grid) {
+    const runtime = "public/grid-" + orientation + ".mp4";
+    ff("-i", input, "-an", "-c:v", "libx264", "-threads", "3", "-crf", "20",
+      "-preset", "slow", "-movflags", "+faststart", "-map_metadata", "-1", runtime);
+    verify(runtime, phone, false);
+  } else {
     const runtime = "public/loading-" + orientation + ".mp4";
     ff(
       "-i",

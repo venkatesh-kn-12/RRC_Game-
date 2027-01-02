@@ -1,5 +1,6 @@
 import { frameTargets } from "./pacing";
-import { levels, choices, level, filesFor, packBytes, type Level } from "./graphics";
+import { levels, choices, level, filesFor, packBytes, warmArt, type Level } from "./graphics";
+import { botLevels } from "../shared/bots";
 import { icon, display, helmet } from "./icons";
 import { fullscreenButton, toggleFullscreen } from "./fullscreen";
 import { roomCode } from "../shared/hosting";
@@ -107,7 +108,7 @@ function setup() {
               ? "Friends take priority over AI drivers."
               : "Up to eight cars including yours.",
           ) +
-          field("difficulty", "AI pace", ["Easy", "Normal", "Hard"])) +
+          field("difficulty", "AI pace", botLevels)) +
       field(
         "jolt",
         "Jolt collisions",
@@ -403,7 +404,7 @@ function garage() {
     </div><div class="garageHelp">Drag to rotate · Scroll to zoom</div></section>`;
 }
 let generation = 0;
-function loadingFilm(showTrack: boolean) {
+function preparingGraphics(showTrack: boolean) {
   app.innerHTML = `<div class="loading filmLoad">
     <div class="assetStatus">
       ${showTrack ? mapData(cfg.track).svg : ""}
@@ -411,62 +412,111 @@ function loadingFilm(showTrack: boolean) {
       <span aria-live="polite">Preparing graphics…</span>
     </div>
   </div>`;
-  const root = app.querySelector<HTMLElement>(".filmLoad")!;
-  root.style.setProperty("--paint", cfg.color || teams[cfg.team][1]);
-  if (cfg.lowMotion) return () => {};
+  app.querySelector<HTMLElement>(".filmLoad")!.style.setProperty(
+    "--paint", cfg.color || teams[cfg.team][1],
+  );
+}
+
+// This is the only entry into the opening film. Returning to the menu and
+// preparing a race never request the video again.
+function opening() {
+  page = "opening";
   const screen = matchMedia("(orientation: portrait)");
+  app.innerHTML = `<section class="opening" aria-label="Opening film">
+    <video muted playsinline aria-hidden="true"></video>
+    <div class="openingControls">
+      ${cfg.mute ? "" : '<button class="secondary" aria-label="Enable engine sound">' + icon("mute", 21) + '</button>'}
+      <button class="secondary" data-go="Race">Skip ${icon("next", 16)}</button>
+    </div>
+  </section>`;
+  const video = app.querySelector("video")!;
+  const sound = app.querySelector<HTMLButtonElement>(".openingControls [aria-label]");
+  let audible = false;
+  let position = 0;
+  let watchdog = 0;
   let cancel = () => {};
+  const finish = () => { if (page === "opening") void go("Race"); };
+  const arm = () => {
+    clearTimeout(watchdog);
+    watchdog = window.setTimeout(() => {
+      if (!video.paused && video.readyState >= 2) return;
+      app.querySelector<HTMLButtonElement>(".openingControls [data-go=Race]")?.focus();
+    }, 10000);
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.repeat || !["Enter", "Space", "Escape"].includes(e.code)) return;
+    if (e.target === sound && e.code !== "Escape") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    finish();
+  };
+  if (sound) sound.onclick = () => {
+    audio.unlock();
+    audible = !audible;
+    sound.setAttribute("aria-label", audible ? "Mute engine sound" : "Enable engine sound");
+    sound.innerHTML = icon(audible ? "sound" : "mute", 21);
+    if (!audible) audio.stopFilm();
+    else if (!video.paused) audio.startFilm(false, video.currentTime);
+  };
   function begin() {
+    position = Math.max(position, video.currentTime);
     cancel();
-    const abort = new AbortController();
-    const video = document.createElement("video");
-    video.playsInline = video.muted = video.loop = true;
-    video.setAttribute("aria-hidden", "true");
-    root.prepend(video);
+    const controller = new AbortController();
+    const { signal } = controller;
     let url = "";
     cancel = () => {
-      abort.abort();
-      video.onplaying = video.onerror = null;
+      controller.abort();
+      clearTimeout(watchdog);
+      audio.stopFilm();
       video.pause();
       video.removeAttribute("src");
       video.load();
-      video.remove();
       if (url) URL.revokeObjectURL(url);
-      audio.stopFilm();
     };
-    video.onplaying = () => {
-      if (!video.classList.contains("playing")) {
-        video.classList.add("playing");
-        audio.startFilm(false);
-      }
+    arm();
+    const retry = () => {
+      if (signal.aborted || app.querySelector(".retryFilm")) return;
+      const play = document.createElement("button");
+      play.className = "secondary retryFilm";
+      play.textContent = "Play opening";
+      play.onclick = () => {
+        play.remove();
+        if (video.src && !video.error) void video.play().catch(retry);
+        else begin();
+      };
+      app.querySelector(".openingControls")!.prepend(play);
     };
-    video.onerror = cancel;
-    // Give the graphics requests priority. A short load never waits on a video.
-    // A local blob supports looping on phones even on a non-range server.
-    void fetch(screen.matches ? "/loading-phone.mp4" : "/loading-wide.mp4", {
-      signal: abort.signal,
-      priority: "low",
-    })
+    video.addEventListener("error", retry, { signal });
+    video.addEventListener("ended", finish, { signal });
+    video.addEventListener("timeupdate", arm, { signal });
+    video.addEventListener("playing", () => {
+      if (audible) audio.startFilm(false, video.currentTime);
+    }, { signal });
+    video.addEventListener("loadedmetadata", () => {
+      if (position > 0) video.currentTime = position;
+    }, { signal });
+    // Blob playback supports seeking on rotation with the game's non-range server.
+    void fetch(screen.matches ? "/loading-phone.mp4" : "/loading-wide.mp4", { signal })
       .then((res) => {
-        if (!res.ok) throw Error("Video unavailable");
+        if (!res.ok) throw Error("Opening unavailable");
         return res.blob();
       })
       .then((blob) => {
-        if (abort.signal.aborted) return;
+        if (signal.aborted) return;
         url = URL.createObjectURL(blob);
         video.src = url;
         return video.play();
       })
-      .catch(() => {
-        if (!abort.signal.aborted) cancel();
-      });
+      .catch(retry);
   }
+  document.addEventListener("keydown", key, true);
   screen.addEventListener("change", begin);
-  begin();
-  return () => {
+  cleanup = () => {
+    document.removeEventListener("keydown", key, true);
     screen.removeEventListener("change", begin);
     cancel();
   };
+  begin();
 }
 
 export async function go(action: string) {
@@ -599,6 +649,13 @@ export async function go(action: string) {
   page = action;
   if (page === "Race") {
     home();
+    if (invitePending) {
+      invitePending = false;
+      const destination = new URL(location.href);
+      destination.searchParams.delete("room");
+      history.replaceState(null, "", destination);
+      void import("./lobby").then(({ lobby }) => lobby(invite));
+    }
     return;
   }
   if (page === "Circuits") {
@@ -617,12 +674,10 @@ export async function go(action: string) {
     editor();
     return;
   }
-  cleanup = loadingFilm(page === "launch" || page === "online");
+  preparingGraphics(page === "launch" || page === "online");
   try {
     const start = await (await import("./race")).prepareRace(page);
     if (g !== generation) return start.cancel();
-    cleanup();
-    cleanup = () => {};
     if (page === "Garage") garage();
     cleanup = start(page, mode);
   } catch (e) {
@@ -694,13 +749,17 @@ document.addEventListener("keydown", (e) => {
   }
 });
 style();
-home();
 const invite = roomCode(new URLSearchParams(location.search).get("room") || "");
-if (new URLSearchParams(location.search).has("benchmark"))
-  import("./benchmark").then((m) => m.benchmark());
-else if (invite) {
-  mode = 2;
+let invitePending = !!invite;
+if (new URLSearchParams(location.search).has("benchmark")) {
   home();
-  history.replaceState(null, "", location.pathname);
-  import("./lobby").then(({ lobby }) => lobby(invite));
+  import("./benchmark").then((m) => m.benchmark());
+} else {
+  if (invite) mode = 2;
+  if (cfg.lowMotion) void go("Race");
+  else opening();
+  // Run downloads alongside the splash. A skipped or blocked movie never
+  // prevents race preparation, which can also load any new selections.
+  warmArt(["rb22-0.glb", "rb22-equipment.glb"]);
+  void import("./race").then((m) => m.warmRace()).catch(() => {});
 }

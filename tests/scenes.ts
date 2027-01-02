@@ -169,7 +169,9 @@ try {
       );
   }
   for (const name of [
-    "shot:walk",
+    "shot:visor",
+    "grid:settled",
+    "grid:first-red",
     "music:start",
     "crowd:start",
     "crowd:finish",

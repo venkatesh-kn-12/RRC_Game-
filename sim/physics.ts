@@ -1,6 +1,8 @@
 import { sin, cos, atan, atan2, hypot } from "./math";
 import base from "./car.json";
 import { angle, Circuit, clamp, barrierOffset } from "./tracks";
+import { raceTarget } from "./botPace";
+import { botPace } from "../shared/bots";
 export const defaults = base;
 export type Setup = typeof base;
 // Override legacy saved settings in both local races and multiplayer.
@@ -514,9 +516,11 @@ export function pilot(c: Car, t: Circuit, others: Car[], skill = 1): Input {
     wet = t.data.surface === "wet",
     s = c.s;
   const banking = t.data.type === "Oval" ? 3 : 0;
-  let speed = 88 * skill,
-    lane = sin(c.id * 7) * 0.9;
-  for (let i = 0; i <= 208; i += 8) {
+  const planned = skill >= botPace.Normal;
+  const hard = skill >= botPace.Hard;
+  let speed = planned ? raceTarget(t, s, v, skill) : 88 * skill,
+    lane = planned ? 0 : sin(c.id * 7) * 0.9;
+  if (!planned) for (let i = 0; i <= 208; i += 8) {
     const v0 = (s + i) / t.spacing,
       j = Math.floor(v0),
       a = t.get(j).k;
@@ -547,11 +551,11 @@ export function pilot(c: Car, t: Circuit, others: Car[], skill = 1): Input {
     separation = gap;
     if (gap <= 0 || Math.abs(b.d - c.d) > 2.65) continue;
     // Leave a speed-dependent gap and anticipate the leader's braking.
-    const cushion = 7.2 + 0.055 * v;
+    const cushion = hard ? 6.5 + 0.045 * v : 7.2 + 0.055 * v;
     const follow = b.u + (gap - cushion) * 1.2 + Math.min(0, b.ax) * 0.24;
     speed = Math.min(speed, Math.max(1, follow));
   }
-  lane += (1 - skill) * sin(c.id + c.tick * 0.004) * 5;
+  if (!planned) lane += (1 - skill) * sin(c.id + c.tick * 0.004) * 5;
   // Hold the grid side in a pack. Switch sides only with a clear straight.
   let side = c.id % 2 ? -1 : 1;
   let width = Math.min(2.45, t.data.width / 2 - 2.1);
@@ -560,7 +564,7 @@ export function pilot(c: Car, t: Circuit, others: Car[], skill = 1): Input {
     const canPass =
       separation > 7 &&
       cruising &&
-      v > obstacle.u + 1.5 &&
+      v > obstacle.u + (hard ? 0.65 : 1.5) &&
       Math.abs(t.at(s + l).k) < 0.002;
     if (side * obstacle.d > 0.8 && (committed || canPass)) side = -side;
     const clearance = Math.max(3.2 - Math.abs(obstacle.d), 2.45);
@@ -575,17 +579,19 @@ export function pilot(c: Car, t: Circuit, others: Car[], skill = 1): Input {
   const p = t.at(s + l, lane);
   const a = angle(atan2(p.z - c.z, p.x - c.x) - c.yaw);
   const lock = clamp(6.8 / 13 / (1 + 0.00094 * v * v), 0.052, 0.54);
+  // At speed the old lateral-velocity correction can deepen a slide.
+  // Track the yaw rate of the pursuit arc and countersteer excess rotation.
+  const curve = 2 * sin(a) / l;
+  const wheelAngle = planned
+    ? atan(3.52 * curve) + a * 0.17 + c.v * 0.004 + 0.13 * clamp(v * curve - c.r, -0.8, 0.8)
+    : atan((7.04 * sin(a)) / l) + a * 0.17 - c.v * 0.009;
   return {
-    steer: clamp(
-      (atan((7.04 * sin(a)) / l) + a * 0.17 - c.v * 0.009) / lock,
-      -1,
-      1,
-    ),
+    steer: clamp(wheelAngle / lock, -1, 1),
     gas: clamp(
       (speed - v) * 0.6,
       0,
       clamp(
-        1.15 - Math.abs(c.az) * (wet ? 0.105 : 0.066) - Math.abs(c.v) * 0.14,
+        1.15 - Math.abs(c.az) * (planned ? (wet ? 0.095 : 0.051) : (wet ? 0.105 : 0.066)) - Math.abs(c.v) * 0.14,
         0.09,
         1,
       ),

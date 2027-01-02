@@ -7,7 +7,7 @@ export class Sound {
     boolean,
     { key: string; buffer: AudioBuffer }
   >();
-  startFilm(grid: boolean) {
+  startFilm(grid: boolean, position = 0) {
     this.stopFilm();
     if (!this.ctx || !this.master || config.mute) return;
     if (this.score) {
@@ -16,22 +16,20 @@ export class Sound {
     }
     const ctx = this.ctx,
       master = this.master,
-      start = ctx.currentTime;
+      start = ctx.currentTime - position;
     const key = config.effects + "/" + config.engine;
     const play = (buffer: AudioBuffer) => {
       const offset = ctx.currentTime - start;
-      if (grid && offset >= buffer.duration) return;
+      if (offset >= buffer.duration) return;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.loop = !grid;
       source.connect(master);
-      source.start(0, offset % buffer.duration);
+      source.start(0, offset);
       this.filmSource = source;
     };
     const entry = this.filmBuffers.get(grid);
     if (entry?.key === key) return play(entry.buffer);
-    // Keep first-use synthesis off the render thread. A short load can
-    // finish before the worker returns, in which case no sound is started.
+    // Synthesis can finish after Skip. Only the active worker can start audio.
     if (typeof Worker === "undefined") return;
     try {
       const worker = new Worker(

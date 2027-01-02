@@ -59,7 +59,9 @@ export function filmStage(
         color+=sky*.42*pulse(abs(r.z)-2.2,14.)*smoothstep(3.7,4.,r.y);
         color=mix(color,vec3(.58,.022,.055),mist*mist);
         #else
-        float farWall = (sign(d.x)*11.-cameraPosition.x)/d.x;
+        bool exitShot = clock >= 3.12 && d.x < -.01;
+        vec3 portal = cameraPosition + d * ((3.5-cameraPosition.x) / min(-.01,d.x));
+        float farWall = (sign(d.x)*15.-cameraPosition.x)/d.x;
         float nearWall = (sign(d.z)*6.-cameraPosition.z)/d.z;
         float depth = min(min(farWall,nearWall),4.5/max(.001,d.y));
         vec3 r = cameraPosition + d*depth;
@@ -73,7 +75,19 @@ export function filmStage(
         wall += sky*pulse(r.y-3.72,20.)*smoothstep(.06,.12,stripe)*2.2;
         wall += sky*crown*pulse(line,46.)*2.5;
         wall += sky*pulse(r.y-4.,3.)*.16;
-        color=mix(wall,sky*(.6+sun),smoothstep(10.75,11.,r.x)*(1.-smoothstep(1.9,2.3,abs(r.z)))*(1.-smoothstep(2.4,2.6,r.y)));
+        color=mix(wall,sky*(.6+sun),smoothstep(14.75,15.,r.x)*(1.-smoothstep(1.9,2.3,abs(r.z)))*(1.-smoothstep(2.4,2.6,r.y)));
+        if(exitShot) {
+          float span = abs(portal.z);
+          float rim = max(span-2.68,portal.y-3.2);
+          float shutter = fract(portal.y*6.);
+          vec3 facade = sky*(.32+.19*smoothstep(.01,.26,shutter));
+          if(span < 3.4) facade = sky*(.55+.22*smoothstep(2.87,3.38,span));
+          if(rim < .14) facade = vec3(.025,.032,.048);
+          if(rim > .14 && rim < .21) facade = accent*.92;
+          if(portal.y > 3.52 || (span>2.98 && span<3.27)) facade = vec3(.045,.055,.085);
+          if(portal.y < .45) facade *= .45;
+          color = mix(color,facade,smoothstep(-.01,.01,rim));
+        }
         #endif
         if(d.y<0.){
           vec2 p=cameraPosition.xz-cameraPosition.y*d.xz/d.y;
@@ -86,6 +100,17 @@ export function filmStage(
           float line=1.-smoothstep(.018,.022+fwidth(p.y),edge);
           deck+=line*(sky*.49+vec3(.22));
           deck+=accent*pulse(edge,6.)*.18;
+          #ifndef NIGHT_RUN
+          if(exitShot) {
+            float grit=fract(sin(dot(floor(p*120.),vec2(17.1,63.2)))*17643.);
+            vec3 apron=sky*(.25+.05*grit+.13*smoothstep(3.5,6.,p.x));
+            apron+=vec3(.63)*step(abs(p.x-5.),.075);
+            apron+=accent*.55*step(abs(p.x-4.8),.08);
+            apron+=vec3(.5)*step(abs(abs(p.y)-1.85),.055);
+            apron*=1.-.75*step(abs(p.x-3.59),.06);
+            deck=mix(deck,apron,smoothstep(3.49,3.52,p.x));
+          }
+          #endif
           #ifdef NIGHT_RUN
           float sx=p.x+odometer;
           float grain=sin(91.*p.y+sx*.5)*sin(p.y*32.+sin(sx*.79));
@@ -115,6 +140,9 @@ export function filmStage(
   edge.position.set(-4, 3, -3);
   const strip = new T.PointLight(0xfff4ef, 20, 10, 2);
   const red = new T.PointLight(accent, 17, 9, 2);
+  const sun = new T.DirectionalLight(sky, 0);
+  sun.position.set(3, 6, 2);
+  if (!nightRun) scene.add(sun);
   scene.add(
     stage,
     edge,
@@ -124,6 +152,7 @@ export function filmStage(
   );
   return (t: number, x = 0, power = 1) => {
     uniform.centre.value = x;
+    sun.intensity = 3.2 * T.MathUtils.smoothstep(x, 1.6, 5.4);
     uniform.intensity.value = power;
     time.value = t;
     const a = nightRun ? (Math.PI * t) / 4 : t;

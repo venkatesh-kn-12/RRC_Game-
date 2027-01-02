@@ -3,16 +3,18 @@ import { fragments } from "../sim/fragments";
 import type { Contacts } from "../sim/physics";
 import { recorder } from "./capture";
 import { benchmarkGrid, botCount } from "../shared/grid";
-import { CrowdEvents, amplitude, frameIntervals } from "./events";
+import { racePace } from "../shared/bots";
+import { CrowdEvents, GridArrival, amplitude, frameIntervals, podiumAt, liftDelay, burnoutPower, victoryStop } from "./events";
+import { finishTransition } from "./finishTransition";
 import { textureBudget } from "./budget";
 import { carCasterLayer } from "./carShadow";
 import { hasDaylight } from "./sunset";
-import { progress, filesFor, scaleLimit } from "./graphics";
+import { progress, filesFor, scaleLimit, profile, warmArt } from "./graphics";
 import { selectGraphics, postFX, trackShadows, rememberLoad } from "./gpu";
 import { tyreSmoke } from "./tyreSmoke";
 import { captureRearProjection } from "./livery";
 import { PassTimer } from "./passTimer";
-import { AutoScale, FramePacer, gpuBudgetMs, maxScale, sampleMotion } from "./pacing";
+import { AutoScale, FramePacer, frameTargets, gpuBudgetMs, maxScale, sampleMotion } from "./pacing";
 import {
   daylight,
   circuitArtwork,
@@ -38,7 +40,8 @@ import {
   names,
   download,
 } from "./state";
-import { angle, Circuit, clamp, mod } from "../sim/tracks";
+import { Circuit, clamp, mod } from "../sim/tracks";
+import { LocalCorrection } from "./roomMotion";
 import { ChaseCamera } from "./chase";
 import { Replay, recordPose, replayHz, type ReplayPose } from "./replay";
 import { replayControls } from "./replayControls";
@@ -66,6 +69,7 @@ import { hud } from "./hud";
 import { fullscreenButton } from "./fullscreen";
 import { cinematic, celebration } from "./film";
 import { garageSeconds } from "./garageDirection";
+import { gridFilm, prepareGrid, warmGrid } from "./gridFilm";
 import { loadCeremony, type CeremonyArt } from "./celebration";
 type Frame = Pick<Car, "d" | "x" | "z" | "yaw" | "u" | "gear" | "steer" | "s">;
 const sample = (c: Frame): Frame => ({
@@ -78,7 +82,31 @@ const sample = (c: Frame): Frame => ({
   steer: c.steer,
   s: c.s,
 });
+// Probe Auto once. Explicit graphics levels can start downloading without
+// opening a WebGL context or allocating a second copy of the race scene.
+let probe: Promise<void> | undefined;
+export async function warmRace() {
+  if (cfg.intro && !cfg.lowMotion) void warmGrid();
+  let tier = profile(cfg, "Low").tier;
+  if (cfg.quality === "Auto") {
+    const renderer = new T.WebGLRenderer({ powerPreference: "high-performance" });
+    probe = selectGraphics(renderer, cfg, null).then((gfx) => {
+      tier = gfx.tier;
+    }).finally(() => {
+      renderer.dispose();
+      renderer.forceContextLoss();
+      probe = undefined;
+    });
+    await probe;
+  }
+  const plan = clearPlan(tier, location.search);
+  const { spielberg, useSurface } = circuitArtwork(course(), cfg.weather, plan.forced);
+  warmArt(filesFor(tier, spielberg, useSurface, false, true,
+    cfg.ceremony || (cfg.intro && !cfg.lowMotion)));
+}
+
 export async function prepareRace(page = "benchmark") {
+  if (probe) await probe.catch(() => {});
   let renderer = new T.WebGLRenderer({
     antialias:
       ["High", "Ultra"].includes(
@@ -86,6 +114,8 @@ export async function prepareRace(page = "benchmark") {
       ) || page === "Garage",
     powerPreference: "high-performance",
   });
+  const film = (page === "launch" || page === "online") && !cfg.lowMotion && (cfg.intro || sessionStorage.apexWatchIntro === "1")
+    ? prepareGrid() : undefined;
   try {
     const enabled =
       page === "online" ? net.jolt : page !== "Garage" && cfg.jolt === true;
@@ -99,7 +129,7 @@ export async function prepareRace(page = "benchmark") {
     const plan = clearPlan(gfx.tier, location.search);
     const solo = page === "Garage" || page === "Physics Lab";
     const people = !solo && page !== "benchmark" &&
-      (page === "online" ? net.ceremony : cfg.ceremony || cfg.intro || sessionStorage.apexWatchIntro === "1");
+      ((page === "online" ? net.ceremony : cfg.ceremony) || cfg.intro || sessionStorage.apexWatchIntro === "1");
     const { spielberg, useSurface } = circuitArtwork(
       page === "Garage" ? undefined : course(), cfg.weather, plan.forced,
     );
@@ -131,11 +161,13 @@ export async function prepareRace(page = "benchmark") {
           })
         : undefined,
       people ? loadCeremony(renderer, gfx.tier, report) : undefined,
+      film?.ready,
     ]);
     return Object.assign(
-      start.bind(null, levels, renderer, contacts, boards, stand, day, cast),
+      start.bind(null, levels, renderer, contacts, boards, stand, day, cast, film),
       {
         cancel: () => {
+          film?.dispose();
           day?.dispose();
           renderer.dispose();
           renderer.forceContextLoss();
@@ -143,6 +175,7 @@ export async function prepareRace(page = "benchmark") {
       },
     );
   } catch (error) {
+    film?.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     throw error;
@@ -156,6 +189,7 @@ function start(
   stand: Grandstand | undefined,
   day: Daylight | undefined,
   cast: CeremonyArt | undefined,
+  film: ReturnType<typeof prepareGrid> | undefined,
   page: string,
   mode: number,
   onLap?: (time: number) => void,
@@ -167,7 +201,8 @@ function start(
   canvas.style.touchAction = "none";
   const gfx = levels.graphics;
   canvas.dataset.graphics = gfx.label;
-  const pacer = new FramePacer(gfx.limit);
+  let frameTarget = gfx.limit, pacer = new FramePacer(frameTarget);
+  let liveQuality = "Original";
   const adaptive = gfx.auto && page !== "Garage";
   const high = gfx.high;
   const fixed =
@@ -458,8 +493,7 @@ function start(
     hz = setup.hz,
     h = 1 / hz,
     laps = sandbox ? 999 : trial || duel ? 1 : cfg.laps;
-  const skill =
-    cfg.difficulty === "Easy" ? 0.76 : cfg.difficulty === "Hard" ? 1.04 : 0.91;
+  const skill = racePace(cfg.difficulty);
   const player = online ? net.id : 0,
     total = duel
       ? 2
@@ -547,7 +581,7 @@ function start(
   const ceremony = online ? net.ceremony : cfg.ceremony;
   let intro =
       !onLap &&
-      !online &&
+      (!online || net.start > Date.now()) &&
       !sandbox &&
       !cfg.lowMotion &&
       (again || cfg.intro),
@@ -555,29 +589,44 @@ function start(
     count = sandbox ? 0 : 5.15,
     elapsed = 0;
   let sceneFilm: ReturnType<typeof cinematic> | undefined;
+  let movie: ReturnType<typeof gridFilm> | undefined;
+  let firstVideoFrame = true;
   if (intro && cast) {
+    if (film && !film.closed) {
+      movie = gridFilm(hero.paintwork.color, film);
+      abort.signal.addEventListener("abort", movie.dispose);
+    }
     const show = vehicle(levels, cfg.team);
     show.paintwork.color.copy(hero.paintwork.color);
-    const rival = total > 1 ? vehicle(levels,1,false) : undefined;
-    if (rival) rival.paintwork.color.copy(models[1].paintwork.color);
+    const rivalId = player === 0 ? 1 : 0;
+    const rival = total > 1 ? vehicle(levels,rivalId,false) : undefined;
+    if (rival) rival.paintwork.color.copy(models[rivalId].paintwork.color);
     sceneFilm = cinematic(room, camera, show, t, capture.event, cast, rival);
     void renderer.compileAsync(scene, camera).catch(() => {});
-  } else intro = false;
+  } else {
+    film?.dispose();
+    intro = false;
+  }
   const input = neutral(),
     controls = new Map([[player, input]]),
     held = new Set<string>();
-  let cinematicLaunch = false,
-    lastLap = 0,
+  let arrival: GridArrival | undefined;
+  let lastLap = 0,
     closeTime = 0,
     retired = false;
   let caption = "",
     until = 0,
     nextCaption = 0,
-    finishTime = 0,
+    finishElapsed = 0,
+    victory = false,
     place = 0,
     showPodium: ReturnType<typeof celebration> | undefined;
   const follow = new ChaseCamera();
   let ceremonyTime = 0;
+  let podiumVisible = false;
+  let podiumEntered = false;
+  let slidingWinner: Car | undefined;
+  let transition: ReturnType<typeof finishTransition> | undefined;
   let snapCamera = true,
     camPosition = new V(),
     focus = new V(),
@@ -601,6 +650,10 @@ function start(
   const snaps: ReplayPose[][] = [],
     previous = cars.map(sample),
     presented = cars.map(sample);
+  const correction = new LocalCorrection();
+  const predictionTicks = Math.round(hz * 0.15);
+  const recentInputs = Array.from({ length: online ? predictionTicks : 0 },
+    () => ({ tick: -1, input: neutral() }));
 
   const effects = new T.InstancedMesh(
     new T.BoxGeometry(0.04, 0.04, 0.15),
@@ -683,11 +736,10 @@ function start(
   function pause() {
     if (onLap) return;
     if (intro) {
-      if (filmTime >= garageSeconds) {
-        cinematicLaunch = true;
-        view = 0;
-      }
+      arrival = new GridArrival(filmTime >= garageSeconds && view === 0);
       intro = false;
+      movie?.dispose();
+      movie = undefined;
       audio.stopFilm();
       app.querySelector(".movie")?.remove();
       app.querySelector(".skip")?.remove();
@@ -698,6 +750,9 @@ function start(
     paused = true;
     held.clear();
     audio.update();
+    const select = (id: string, name: string, choices: string[], active: string) =>
+      `<label class="field"><span>${name}</span><select id="${id}">${choices.map(v =>
+        `<option${v === active ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
     popup(
       online ? "Race continues online" : "Paused",
       "<p>" +
@@ -706,7 +761,10 @@ function start(
         (me.lap + 1) +
         " of " +
         laps +
-        '</p><div class="actions"><button class="primary" id="resume">Resume</button><button class="secondary" id="photo">Ultra photo</button>' +
+        '</p><details class="liveGraphics"><summary>Graphics</summary>' +
+        select("raceGraphics", "Live quality", ["Original", "High", "Medium", "Low"], liveQuality) +
+        select("raceTarget", "Frame limit", frameTargets, frameTarget) +
+        '<p id="liveSummary"></p></details><div class="actions"><button class="primary" id="resume">Resume</button><button class="secondary" id="photo">Ultra photo</button>' +
         fullscreenButton("secondary") +
         (!online ? btn("launch", "Restart") : "") +
         (!online && !sandbox && !trial
@@ -717,6 +775,29 @@ function start(
       false,
     );
     modal.querySelector<HTMLElement>("#resume")!.onclick = resume;
+    const quality = modal.querySelector<HTMLSelectElement>("#raceGraphics")!;
+    const targetRate = modal.querySelector<HTMLSelectElement>("#raceTarget")!;
+    const describe = () => {
+      modal.querySelector<HTMLElement>("#liveSummary")!.textContent =
+        `This race only · ${Math.round(Math.min(resolution.scale, limit()) * 100)}% render scale · ${gfx.tier} textures. ` +
+        (liveQuality === "Original" ? "Uses your saved graphics settings." :
+          liveQuality === "Low" ? "Fewer effects, shadows and distant trees." :
+          liveQuality === "Medium" ? "Reduced reflections and lighting effects." : "All loaded effects enabled.");
+    };
+    describe();
+    quality.onchange = () => {
+      liveQuality = quality.value;
+      resolution.stage = liveQuality === "Low" ? 5 : liveQuality === "Medium" ? 2 : 0;
+      resolution.scale = liveQuality === "Low" ? Math.min(fixed, 0.6) :
+        liveQuality === "Medium" ? Math.min(fixed, 0.82) :
+        liveQuality === "High" ? Math.max(1, fixed) : adaptive ? Math.min(gfx.scale, cap) : fixed;
+      describe();
+    };
+    targetRate.onchange = () => {
+      frameTarget = targetRate.value;
+      pacer = new FramePacer(frameTarget);
+      startTime = 0;
+    };
     modal.querySelector<HTMLButtonElement>("#photo")!.onclick = () =>
       void photo();
     const retire = modal.querySelector<HTMLElement>("#retire");
@@ -911,7 +992,11 @@ function start(
     }
     finished = true;
     onLap?.(me.laps[0]);
-    finishTime = elapsed;
+    victory = !!(ceremony && cast && !cfg.lowMotion && !retired && !trial && place === 1);
+    if (victory) {
+      slidingWinner = { ...me, done: false, v: 0 };
+      transition = finishTransition(app, cfg.burnout);
+    }
     say("🏁  Chequered flag  ·  P" + place, 3);
     capture.event(retired ? "retirement" : "finish");
     audio.score?.cue(place === 1 && !retired ? "finish" : "best");
@@ -1024,23 +1109,22 @@ function start(
     drive();
     if (online) {
       count = Math.max(0, (net.start - Date.now()) / 1000);
+      net.motion.sample(dt, cars, player);
       if (net.self && lastServer !== net.self) {
         lastServer = net.self;
-        Object.assign(me, net.self);
-      }
-      cars.forEach((c, i) => {
-        const b = net.cars[i];
-        if (b && c !== me) {
-          const x = c.x,
-            z = c.z,
-            a = c.yaw,
-            f = 1 - Math.exp(-dt * 24);
-          Object.assign(c, b);
-          c.x = x + (b.x - x) * f;
-          c.z = z + (b.z - z) * f;
-          c.yaw = a + angle(b.yaw - a) * f;
+        const before = sample(me);
+        // Resume from the exact server state, then reapply only the recent
+        // locally predicted controls up to our current physics tick.
+        const target = Math.min(me.tick, lastServer.tick + predictionTicks);
+        Object.assign(me, lastServer);
+        while (!me.done && me.tick < target) {
+          const past = recentInputs[me.tick % predictionTicks];
+          step(me, past.tick === me.tick ? past.input : input, t, setup, 0, contacts);
         }
-      });
+        correction.reconcile(before, me);
+      }
+      // Limit speculation during an outage. Scoring waits for the server.
+      if (me.tick >= (lastServer?.tick ?? 0) + predictionTicks && !me.done) return;
     } else count = Math.max(0, count - countdownDelta);
     if (count > 0) return;
     acc += dt;
@@ -1087,7 +1171,12 @@ function start(
           p.s = c.s;
           p.d = c.d;
         });
-      if (online) step(me, input, t, setup, 0, contacts);
+      if (online) {
+        const past = recentInputs[me.tick % predictionTicks];
+        past.tick = me.tick;
+        Object.assign(past.input, input);
+        step(me, input, t, setup, 0, contacts);
+      }
       else {
         if (
           recording &&
@@ -1170,11 +1259,33 @@ function start(
       look: T.Vector3,
       fov = 54;
     if (post) {
-      const tv = Math.floor((elapsed - finishTime) / 4) % 2 === 0,
-        p = t.at(c.s + (tv ? 18 : 2), tv ? 11 : -26);
-      eye = new V(p.x, height + (tv ? 4.15 : 24), p.z);
+      const side = me.d > 0 ? 1 : -1;
+      const margin = Math.max(1, t.data.width / 2 - 0.8);
+      const p = t.at(c.s + 8.5, clamp(c.d + side * 6, -margin, margin));
+      eye = new V(p.x, height + 2.25 + grade * 8.5, p.z);
       look = rel(0, 0.48);
-      fov = tv ? 22 : 36;
+      fov = Math.max(27, 2 * T.MathUtils.radToDeg(
+        Math.atan(3.65 / (eye.distanceTo(look) * camera.aspect)),
+      ));
+      if (victory && cfg.burnout && finishElapsed < podiumAt) {
+        if (finishElapsed < 2.7) {
+          // Track from overhead down toward the edge of the circuit.
+          const u = T.MathUtils.smootherstep(finishElapsed, 0.45, 2.65);
+          const edge = t.at(c.s + 4.6, side * margin);
+          const ground = rise(t, c.s + 4.6) - side * margin * Math.tan(t.bank(c.s + 4.6));
+          eye = rel(-1.6, 15).lerp(new V(edge.x, ground + 1.05, edge.z), u);
+          // Avoid passing through the car when the camera cranes down.
+          eye.y += 2.4 * Math.sin(u * Math.PI);
+          fov = clamp(2 * T.MathUtils.radToDeg(
+            Math.atan(3.8 / (eye.distanceTo(look) * Math.min(1, camera.aspect))),
+          ), 32, 92);
+        } else {
+          const push = T.MathUtils.smootherstep(finishElapsed, 2.7, 4.65);
+          eye = rel(-3.32 + push * .68, .75 - push * .31, -side * (2.55 - .54 * push));
+          look = rel(-1.62, .35, -side * .82);
+          fov = camera.aspect < 1 ? 58 : 34;
+        }
+      }
     } else if (view === 1) {
       const y = 0.824 + cfg.eye / 100 + me.y - 0.059;
       eye = rel(
@@ -1196,7 +1307,7 @@ function start(
     // A horizontal 100° setting becomes almost 140° vertically on a phone,
     // exposing the inside of the driver model. Keep the wheel in frame.
     if (view === 1 && !post && camera.aspect < 1) fov = Math.min(fov, 86);
-    if (camera.aspect < 1 && view !== 1) fov += 19;
+    if (camera.aspect < 1 && view !== 1 && !post) fov += 19;
     const snap = snapCamera || cfg.lowMotion || view === 1 || post;
     camPosition.lerp(eye, snap ? 1 : 1 - Math.exp(-dt * 15));
     focus.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 20));
@@ -1229,51 +1340,90 @@ function start(
       size();
     }
     elapsed += dt;
-    $("hud").hidden = intro;
+    $("hud").hidden = intro || !!arrival?.lift;
     if (intro) {
       filmTime += presentation;
       const shot = sceneFilm!(filmTime);
       app.querySelector(".subtitle")!.textContent = cfg.captions
         ? shot.cue
         : "";
-      renderer.render(room, camera);
+      if (!movie?.draw(renderer, camera.aspect, filmTime)) {
+        const section = world.section;
+        const stand = section?.audience.parent;
+        if (shot.clip === "crowd" && section && stand && cfg.density > 0) {
+          const u = (filmTime - shot.at) / (shot.end - shot.at);
+          const x = stand.children.length % 2 === 1 ? 12 : 0;
+          camera.position.copy(stand.localToWorld(new V(x + 3.65 + 1.15 * u, 3.34, 3.35)));
+          camera.lookAt(stand.localToWorld(new V(x + 5 + 0.55 * u, 3.6, -2.1)));
+          camera.fov = camera.aspect < 1 ? 39 : 29;
+          camera.updateProjectionMatrix();
+          camera.updateMatrixWorld();
+          section.update(camera, filmTime, "celebrate", cfg.density, false, true, canvas.height);
+          renderer.render(scene, camera);
+        } else renderer.render(room, camera);
+      } else if (firstVideoFrame) {
+        capture.event("film:video");
+        firstVideoFrame = false;
+      }
       capture.frame("cinematic", now, scale);
       if (filmTime >= garageSeconds) pause();
       raf = requestAnimationFrame(render);
       return;
     }
-    if (!finished) sim(dt, presentation);
+    if (arrival) {
+      const moving = arrival.lift > 0;
+      if (arrival.advance(presentation)) arrival = undefined;
+      if (moving && !arrival?.lift) capture.event("grid:settled");
+    }
+    if (!finished) sim(dt, arrival ? 0 : presentation);
+    else if (victory && !replay) finishElapsed += presentation;
     if (replay && !replay.advance(dt)) exitReplay();
     const frame = replay?.cars;
     const subject = frame?.[player] ?? me;
     const sceneTime = replay?.time ?? elapsed;
     const sceneStep = replay ? (replay.paused ? 0 : dt * replay.rate) : dt;
-    const since = elapsed - finishTime,
-      podium = finished && !replay;
+    const stopping = victory && finishElapsed < podiumAt;
+    if (transition && !transition(finishElapsed, camera.aspect < 1)) transition = undefined;
+    const power = stopping && cfg.burnout ? burnoutPower(finishElapsed) : 0;
+    const podium = finished && !stopping && !replay;
+    let stopSpeed = 0, stopSlip = 0, stopPosition = me.s;
     const particles = gfx.particles && resolution.enabled("particles");
     rain?.begin(sceneTime, cfg.lowMotion || podium || !particles, subject.u, subject.yaw);
     $("result").hidden = !podium;
     podiumStage.visible = podium;
     if (podium && showPodium) {
       // Highlights temporarily hide the stage. Resume from the same gesture.
-      if (!cfg.lowMotion) ceremonyTime += presentation;
-      showPodium(ceremonyTime, camera, $("result").getBoundingClientRect());
+      if (!podiumEntered) {
+        podiumEntered = true;
+        capture.event("podium:start");
+      }
+      if (!transition && !cfg.lowMotion) {
+        if (!podiumVisible) {
+          podiumVisible = true;
+          capture.event("podium:visible");
+        } else {
+          const holding = ceremonyTime < liftDelay;
+          ceremonyTime += presentation;
+          if (holding && ceremonyTime >= liftDelay) capture.event("podium:lift");
+        }
+      }
+      showPodium(Math.max(0, ceremonyTime - liftDelay), camera, $("result").getBoundingClientRect());
     } else {
       if (camera.view?.enabled) camera.clearViewOffset();
       cars.forEach((c, i) => {
         const model = models[i];
-        const pose = frame
-          ? frame[i]
-          : finished && !cfg.lowMotion && !retired
-            ? { ...c }
-            : c;
-        if (finished && !frame && !cfg.lowMotion && !retired) {
-          const a = Math.min(1, since / 3.4);
-          pose.s = c.s + Math.min(60, c.u * 1.7) * (2 * a - a * a);
-          pose.d = c.d * (1 - a) + a * (i === player ? 2 : -2);
-          Object.assign(pose, t.at(pose.s, pose.d));
-          if (cfg.burnout && place === 1 && i === player)
-            pose.yaw += Math.PI * 2 * a;
+        let pose = frame ? frame[i] : c;
+        if (stopping) {
+          const stop = victoryStop(finishElapsed, c.u, c.d, t.data.width, i === player, cfg.burnout);
+          const s = c.s + stop.distance;
+          const point = t.at(s, stop.offset);
+          pose = { ...c, ...point, s, d: stop.offset, yaw: point.yaw + stop.yaw,
+            steer: stop.steer, u: stop.speed, brake: 1, gas: 0 };
+          if (i === player) {
+            stopSpeed = stop.speed;
+            stopSlip = stop.slip;
+            stopPosition = s;
+          }
         }
         model.g.visible =
           i === player || Math.hypot(pose.x - subject.x, pose.z - subject.z) < 340;
@@ -1285,9 +1435,12 @@ function start(
             i === player && view === 1 && !finished,
             sceneStep,
             lag,
-            !!frame || (online && i !== player),
+            stopping || !!frame || online,
+            i === player ? 80 * power : 0,
           );
-          const point = interpolate
+          const point = online && i === player && !finished
+            ? correction.sample(presented[i], c, dt)
+            : interpolate
             ? sampleMotion(presented[i], previous[i], c, lag / h)
             : pose;
           const bank = t.bank(point.s);
@@ -1318,7 +1471,10 @@ function start(
       smooth.x = chassis.position.x;
       smooth.z = chassis.position.z;
       smooth.yaw = -chassis.rotation.y;
-      if (!online && !finished && count <= 0) {
+      if (stopping) {
+        smooth.s = stopPosition;
+        smooth.d = t.project(smooth.x, smooth.z, smooth.s).d;
+      } else if (!finished && count <= 0) {
         smooth.s = presented[player].s;
         smooth.d = presented[player].d;
       }
@@ -1326,26 +1482,13 @@ function start(
         replay.camera(t, camera);
         panel?.update(dt, held);
       } else {
-        cameraAt(
-          finished && !cfg.lowMotion && !retired
-            ? {
-                ...me,
-                ...t.at(
-                  me.s +
-                    Math.min(60, me.u * 1.7) *
-                      (2 * clamp(since / 3.4, 0, 1) -
-                        clamp(since / 3.4, 0, 1) ** 2),
-                ),
-              }
-            : smooth,
-          dt,
-          finished,
-        );
+        cameraAt(smooth, dt, finished);
       }
-      if (cinematicLaunch && !finished && me.tick < hz * 1.6) {
-        const k = clamp(count / 5.15 + (0.28 - (me.tick / hz) * 0.175), 0, 1);
-        camera.position.y += 3.3 * k;
-        camera.lookAt(me.x, models[player].g.position.y + 0.65, me.z);
+      if (arrival?.lift && view === 0) {
+        camera.position.y += 2.65 * arrival.lift;
+        camera.lookAt(follow.focus.clone().lerp(
+          new V(me.x, chassis.position.y + 0.58, me.z), arrival.lift * 0.7,
+        ));
       }
     }
     camera.updateMatrixWorld();
@@ -1391,6 +1534,7 @@ function start(
     if (lastLight !== light) {
       audio.click(light ? 540 : 1010, 0.32);
       lastLight = light;
+      if (light === 1) capture.event("grid:first-red");
       if (!light) {
         say("GO!", 1.1);
         audio.score?.cue("start");
@@ -1514,7 +1658,7 @@ function start(
       if (view === 1) $("dash").hidden = true;
       if (finished) $("lab").hidden = true;
       $("lights").innerHTML =
-        online && count > 6
+        arrival ? "" : online && count > 6
           ? "<b>Waiting for drivers to load</b>"
           : count > 0
             ? "<div>" +
@@ -1570,9 +1714,10 @@ function start(
       prevGear = me.gear;
     }
     audio.update(
-      finished ? 0 : count ? 3600 + input.gas * 4600 : me.rpm,
-      finished ? 0 : Math.abs(me.u),
-      sliding ? 0.55 : 0,
+      stopping ? 2200 + 7100 * power + (me.rpm - 2200) * stopSpeed / Math.max(1, me.u) :
+        finished ? 0 : count ? 3600 + input.gas * 4600 : me.rpm,
+      finished ? stopSpeed : Math.abs(me.u),
+      finished ? Math.max(power, stopSlip * 0.65) : sliding ? 0.55 : 0,
       finished ? 0.75 : crowd * (0.29 + Math.abs(amplitude[audience.state])),
       view === 1,
     );
@@ -1683,8 +1828,21 @@ function start(
     const bloom = gfx.bloom && resolution.enabled("atmosphere");
     const reduced = cfg.lowMotion || !particles;
     if (smoke && replay?.cut) replay.rebuildSmoke(smoke, t, camera, reduced);
-    const smokeVisible = (!finished || !!replay) && count === 0 && !rain &&
-      smoke?.update(replay?.cut ? 0 : sceneStep, frame ?? cars, models, camera, reduced, replay?.smoke);
+    let smokeVisible = false;
+    if (smoke && !rain && count === 0) {
+      if (stopping && slidingWinner && !reduced) {
+        // Feed the existing rear-wheel emitters from the presentation pose.
+        slidingWinner.u = stopSpeed;
+        // Once the vapour reaches the lens, stop stacking full-screen
+        // volumes behind an opaque transition.
+        const plume = power * T.MathUtils.smoothstep(4.25 - finishElapsed, 0, .75);
+        const strength = Math.round(Math.max(plume * 148, 140 * stopSlip * Math.min(1, stopSpeed / 9)));
+        smokeVisible = smoke.update(sceneStep, [slidingWinner], [hero], camera, false,
+          [{ smoke: (strength << 16) | (strength << 24) }]);
+      } else if (!finished || replay) {
+        smokeVisible = smoke.update(replay?.cut ? 0 : sceneStep, frame ?? cars, models, camera, reduced, replay?.smoke);
+      }
+    }
     if (replay) replay.cut = false;
     passTimer?.start("Main + post");
     if (podium && showPodium) renderer.render(podiumStage, camera);
@@ -1707,7 +1865,7 @@ function start(
       now,
       scale,
     );
-    if (online && ++loadingFrames === 2) net.loaded();
+    if (online && !arrival && ++loadingFrames === 2) net.loaded();
     if (!startTime || document.hidden) {
       startTime = now;
       frames = ms = gpuTotal = gpuSamples = 0;
@@ -1762,7 +1920,7 @@ function start(
           resolution.stage +
           (passTimer?.report() ?? "");
       }
-      if (adaptive && !finished)
+      if (adaptive && liveQuality === "Original" && !finished)
         resolution.update({ frameMs, cpuMs, gpuMs, budget: pacer.budget });
       startTime = now;
       frames = ms = gpuTotal = gpuSamples = 0;

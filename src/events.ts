@@ -102,3 +102,59 @@ export function frameIntervals(previous: number, now: number) {
     : 0;
   return { presentation, simulation: Math.min(0.12, presentation) };
 }
+
+// The local grid gets its own clock. Discard the first frame's load time
+// and always present a stationary frame before starting the hold interval.
+export class GridArrival {
+  private move: number;
+  private hold = 0.4;
+  private first = true;
+  constructor(glide: boolean) {
+    this.move = glide ? 1.15 : 0;
+  }
+  get lift() {
+    const u = this.move / 1.15;
+    return u * u * (3 - 2 * u);
+  }
+  advance(seconds: number) {
+    if (this.first) this.first = false;
+    else if (this.move > 0) this.move = Math.max(0, this.move - seconds);
+    else this.hold = Math.max(0, this.hold - seconds);
+    return this.hold === 0;
+  }
+}
+
+export const podiumAt = 5;
+export const liftDelay = 1;
+export function burnoutPower(elapsed: number) {
+  const rise = Math.min(1, Math.max(0, (elapsed - 2.4) / 0.6));
+  return rise * Math.min(1, Math.max(0, (podiumAt - elapsed) / 0.3));
+}
+export function podiumFade(elapsed: number) {
+  const distance = Math.abs(elapsed - podiumAt);
+  const u = Math.max(0, 1 - distance / 0.42);
+  return u * u * (3 - 2 * u);
+}
+
+// Distance integrates the decreasing speed. The last fraction holds the
+// stopped pose. Results and replay frames retain the actual finish state.
+export function victoryStop(
+  time: number, speed: number, offset: number, width: number,
+  winner: boolean, burnout: boolean,
+) {
+  const braking = burnout ? 2.8 : 4.4;
+  const u = Math.min(1, Math.max(0, time / braking));
+  const start = Math.max(0, speed);
+  const bend = u * u * (3 - 2 * u);
+  const sign = offset > 0 ? -1 : 1;
+  const slide = winner ? sign * Math.min(1, start / 16) : 0;
+  const shift = Math.min(burnout ? 2.7 : 2.2, Math.max(0, width / 2 - 2.5));
+  return {
+    distance: start * braking * (u - u * u / 2),
+    speed: start * (1 - u),
+    offset: offset + slide * shift * bend,
+    yaw: slide * ((burnout ? 1.12 : 0.84) * bend + 0.3 * Math.sin(Math.PI * u) ** 2),
+    steer: -slide * 0.28 * Math.sin(Math.PI * u),
+    slip: Math.abs(slide) * Math.sin(Math.PI * u),
+  };
+}

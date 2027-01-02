@@ -4,7 +4,25 @@ Updated 2027-01-02 · Three.js 0.180.0 · WebGL 2 · TypeScript · Vite
 
 **Current checkpoint** — Review the [opening films](video.md#the-two-films) in both orientations and the [trophy lift](previews/films/podium.png) after a three-car finish. The [RB22 shadow and spectator checks](#rb22-shadows-and-spectator-detail), physical phone tests and sustained 8.3 ms target remain open. See the [milestone log](project-progress.md) for the original estimates.
 
+## Multiplayer motion, garage exit and victory cameras · 2027-01-02
+
+- [Both new video edits](video.md#the-two-films) include an animated spectator close-up and an 8.6 m drive through the garage opening. Verified all 288 frames decode at 24 fps in both review and silent runtime MP4s (1280 × 720 and 720 × 1280). Runtime sizes are 5,541,942 and 4,865,563 bytes. Invitation links now retain the opening. A new multiplayer start offers each participant the pre-race film and Skip independently.
+- Local Vite, Chrome 159.0.8154.113, Intel Iris Xe via ANGLE D3D11. Two 920 × 560 clients on one machine, Short Oval, Clear, Medium, two drivers and two Hard bots. The guest received one delayed snapshot every six packets, skipped the film and waited while the host watched. Both reached the first red and exceeded 80 km/h. Pause → Graphics changed the host to Low and a 60 Hz limit without restarting. The host sample includes this change. Host 381 frames, guest 389 frames, median 33.3 ms each, 95th percentile 50.0 and 50.1 ms. These are short local samples with both windows rendering. No matched before/after benchmark or guarantee of 60 FPS. Evidence in `artifacts/room-check-1798910703271/`.
+- Same browser and GPU, solo Short Oval, Medium at 880 × 500, 651 × 370 internally. The ordinary finish reached the podium after 5.052 s. The final burnout pass measured 4.996 s to the stage and 1.001 s from full visibility to lift. Reviewed overhead, kerb, spinning rear tyre, smoke cover, chest pose and lift. Evidence in `artifacts/film-check-1798910793197/` and `artifacts/film-check-1798911024387/`. These supersede the earlier timings.
+- Next check is a remote room on separate machines, including the reported RTX 2050, with sustained racing, traffic and network variation. Physical phone video, in-race graphics controls and supplied visor redistribution rights remain open.
+
+## Site opening, new grid cut and victory stop · 2027-01-02
+
+- Night run now plays once per ordinary visit or refresh while the game fetches the car and selected graphics. The garage, circuit menu and restart paths use a progress screen. Reduced motion and direct room joins bypass the opening.
+- [Garage to grid](video.md#the-two-films) now uses two 12-second, 24 fps H.264 edits (1280 × 720 and 720 × 1280). The runtime encodes are approximately 3.1 and 2.8 MiB. The supplied closed-visor detail sits between four shots captured with the game camera rig and full-detail car. Both versions cut away to the front wheel, so no cockpit entry appears. FFmpeg decoded all 288 frames in each review and runtime export. The pre-race shader applies paint, helmet and weather colours. Circuit and field remain live. The fallback uses the same cuts.
+- First local Vite run in Chrome 159.0.8154.113, Intel Iris Xe via ANGLE D3D11, Clear, Medium, Short Oval. Desktop 1024 × 600 with a 757 × 444 buffer. A one-car Quick Race reached first red 610 ms after camera settlement and podium start 3,032 ms after the flag. Checked the three-quarter slide, smoke, trophy and return from Highlights. Results and Highlights retain the actual race poses. This pass measures presentation timing, not sustained FPS.
+- Touch emulation covered portrait 390 × 844, refresh, blue paint, rotation to 844 × 390 and Skip into Time Trial (624 × 288 buffer). The first pass showed tyre clipping on a tall phone and a late first video frame. The player now fits the complete picture and primes the decoder while preparing graphics. Evidence in `artifacts/film-check-1798907240978/` and `artifacts/film-check-1798907912931/`.
+- Follow-up desktop check with two Hard rivals in the same conditions confirmed the car request during the opening, both local video requests, a first video draw 119 ms after the initial shot event and the first red 477 ms after the settled camera. Reduced motion went directly to the menu. Evidence in `artifacts/film-check-1798908554892/`.
+- Next review covers the new edits on physical phones, perceptual timing, multiplayer synchronization and confirmation of the supplied insert's distribution rights. No new model or handling changes in this pass.
+
 ## Opening films and podium · 2027-01-02
+
+Earlier pass. The site opening, camera handoff and winner timing above supersede the original sequence.
 
 - The red night loop ends when graphics are ready. The skippable garage scene adapts to the event and runs before local starts. [Four review films](video.md#the-two-films) passed full decoding at 24 fps in 1280 × 720 and 720 × 1280. These are offline renders with sound. The game uses a compact loading video and a live garage scene.
 - The podium starts on the finish frame. The winner raises the original gold cup using both hands. Both runners-up turn inward and clap at different times. Reduced motion shows the raised pose. The stage includes the winning car and three distinct helmeted drivers for a full field.
@@ -36,7 +54,7 @@ Historical estimates were 50–55% after Sunset and 55–60% after Night. The la
 | Environment | Shared bridge | All 38 layouts have a running clock, two synchronized light banks and circuit signs. More venue-specific buildings, landmarks and vegetation remain open. |
 | Driver and podium | Motion review due | Closed visors, three suit colours, stepped podium, parked winning RB22, immediate trophy lift and applause. Liquid spray remains deferred. |
 | Circuit rollout | Shared features checked on 38 layouts | Automated pack, geometry, lamp, camera and smoke checks. Local landmarks, exact braking marks and boards are venue-specific. Remaining layouts need visual and timing checks. |
-| Performance and release | Open | Measure effect costs under stable conditions. Verify sustained laptop performance, high-refresh hardware, mobile hardware and multiplayer. No graphics release has been deployed from this worktree. |
+| Performance and release | Friends’ preview live | [Hosted checks](#hosted-preview-checks) passed. Measure sustained laptop performance and effect costs. Verify high-refresh displays, physical phones and multiplayer across networks. |
 
 ## Rendering checklist
 
@@ -51,7 +69,7 @@ Historical estimates were 50–55% after Sunset and 55–60% after Night. The la
 
 ## RB22 shadows and spectator detail
 
-2027-01-02 · Local Vite and production builds of the friends’ preview. Headless Chrome 159.0.8154.113 on Intel Iris Xe via ANGLE D3D11, Three.js r180. No hosted deployment. Screenshots are local and excluded from Git.
+2027-01-02 · Local Vite and production builds of the friends’ preview. Headless Chrome 159.0.8154.113 on Intel Iris Xe via ANGLE D3D11, Three.js r180. The [hosted repeat](#hosted-preview-checks) followed the local checks. Screenshots are local and excluded from Git.
 
 The old ellipse extended beyond the RB22 wheels. Clear weather also used a depth bias of about 51 cm along the light ray, which lost low parts. The [new contact mask](../src/carShadow.ts) projects the fitted mesh at rest, including four tyres, into one shared 256 × 128 texture. It replaces five player contact draws with one. The steering and suspension affect the live directional shadow. Low, Medium and disabled dynamic shadows retain only soft contact. The mask itself does not change with steering or suspension.
 
@@ -66,6 +84,10 @@ The [six-course test](../tests/courses.ts) selects Medium assets at 100% using C
 ### Slow browser timing in the friends’ preview
 
 On [GitHub’s Linux runners](https://github.com/venkatesh-kn-12/RRC_Game-/actions/runs/53257232071), all three software WebGL engines reached the first Melbourne acceleration with a blank F3 readout. The game discarded the whole measurement window on every frame over 150 ms. It now resets on a visibility change, pause or context restoration and counts slow visible frames. The course test waits for both speed and an actual draw report. Grid, draw, triangle and texture limits are unchanged. The garage test checks both selected liveries and uses a 960 × 540 viewport on software runners. Repeat on the hosted build and physical devices before treating any run as a sustained performance result.
+
+### Hosted preview checks
+
+2027-01-02 · [Render preview](https://apexlab.onrender.com) at [42f0a7c](https://github.com/venkatesh-kn-12/RRC_Game-/commit/42f0a7ceb9a823686cea81fd04db1d268d18218d). Chrome on the same Intel laptop reproduced the contact and wing shadows at Spielberg, solo, Clear, Chase, High, 896 × 504, ten race frames sampled for the capture. Compare [before](../artifacts/shadow-check/before.png) and [live](../artifacts/shadow-check/live.png) in the [local report](../artifacts/shadow-check/ApexLab-preview.html). A separate hosted Chrome run finished the race and replay on Auto Medium, 1280 × 720 viewport and 947 × 532 buffer. Its F3 window showed 128 draws, 469k triangles and 33 MiB. This is a functional check. Sustained performance, banked wet sections, longer replays and physical devices remain open.
 
 ## Spielberg start lights
 

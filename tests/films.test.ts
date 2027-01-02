@@ -26,7 +26,7 @@ test("the new cut fits twelve seconds before the single live countdown", () => {
     assert.ok(travel >= previous);
     previous = travel;
   }
-  assert.equal(previous, 6.5);
+  assert.equal(previous, 8.6);
   assert.deepEqual(
     [...clips],
     shots.map((shot) => shot.clip),
@@ -87,7 +87,8 @@ test("all four real driver packs retain a closed visor and frame the driver in b
               !mesh.material.transparent,
           ),
         );
-        assert.equal(seated, sec >= 8);
+        assert.equal(seated, sec >= 7.25);
+        assert.equal(figure.visible, seated || (sec >= 2.5 && sec < 4.75));
         const target = bone("Head")
           .getWorldPosition(new T.Vector3())
           .project(camera);
@@ -118,10 +119,10 @@ test("original effects have bounded levels, silent ends and independent controls
   assert.ok(fx.subarray(filmRate * 10).every((n) => n === 0));
 });
 
-test("the loader has both local fast-start MP4 variants", () => {
-  for (const type of ["wide", "phone"]) {
+test("both films have silent fast-start video in both orientations", () => {
+  for (const type of ["loading-wide", "loading-phone", "grid-wide", "grid-phone"]) {
     const data = readFileSync(
-      new URL("../public/loading-" + type + ".mp4", import.meta.url),
+      new URL("../public/" + type + ".mp4", import.meta.url),
     );
     assert.equal(data.subarray(4, 8).toString(), "ftyp");
     assert.ok(

@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import shots from "../src/opening.json";
 import {
   CrowdEvents,
+  GridArrival,
+  podiumAt,
+  podiumFade,
+  burnoutPower,
+  liftDelay,
+  victoryStop,
   frameIntervals,
   podiumEffects,
   podiumPlaces,
@@ -39,13 +45,55 @@ test("podium has no spray and respects motion, flash and phone limits", () => {
   );
 });
 test("Opening timeline has continuous shots and a live countdown", () => {
-  assert.ok(shots.length >= 8);
+  assert.deepEqual(shots.map(s => s.clip), ["garage", "visor", "crowd", "ignition", "roll"]);
   for (const [i, s] of shots.entries()) {
     assert.equal(s.at, shots[i - 1]?.end || 0);
-    assert.ok(s.end > s.at && s.cue && s.a.length === 6 && s.b.length === 6);
+    assert.ok(s.end - s.at >= 2 && s.a.length === 6 && s.b.length === 6);
   }
-  const total = shots.at(-1)!.end + 5.15;
-  assert.ok(total >= 20 && total <= 30);
+  assert.equal(shots.at(-1)!.end, 12);
+});
+test("even a long frame or Skip must present a settled grid before countdown", () => {
+  for (const glide of [false, true]) {
+    const arrival = new GridArrival(glide);
+    assert.equal(arrival.advance(0.75), false);
+    if (glide) {
+      assert.equal(arrival.lift, 1);
+      assert.equal(arrival.advance(0.75), false);
+      assert.equal(arrival.advance(0.75), false);
+    }
+    assert.equal(arrival.lift, 0);
+    assert.equal(arrival.advance(0.39), false);
+    assert.equal(arrival.advance(0.02), true);
+    assert.equal(arrival.lift, 0);
+  }
+});
+test("ordinary victory slides inward, brakes and holds still before the fade", () => {
+  for (const side of [-1, 1]) {
+    const pose = (t: number, win = true) => victoryStop(t, 60, 4 * side, 12, win, false);
+    const start = pose(0), mid = pose(2.2), end = pose(5);
+    assert.equal(start.distance, 0);
+    assert.ok(mid.speed < start.speed && mid.speed > 0 && mid.slip > 0.9);
+    assert.ok(mid.distance > 0 && mid.distance < end.distance);
+    assert.ok(Math.abs(end.offset) < Math.abs(start.offset));
+    assert.ok(end.yaw * side < -0.8);
+    assert.equal(end.speed, 0);
+    assert.deepEqual(end, pose(4.5));
+    assert.deepEqual(end, pose(6));
+    assert.equal(pose(1.5, false).slip, 0);
+  }
+});
+test("show the stopped car, cover the scene change, then reveal the podium", () => {
+  assert.equal(podiumAt, 5);
+  assert.equal(liftDelay, 1);
+  assert.equal(podiumFade(4.5), 0);
+  assert.equal(podiumFade(podiumAt), 1);
+  assert.equal(podiumFade(podiumAt + 0.5), 0);
+});
+test("the rear wheels spin on the stationary burnout close-up", () => {
+  assert.equal(burnoutPower(0), 0);
+  assert.equal(victoryStop(3.4, 60, 2, 12, true, true).speed, 0);
+  assert.equal(burnoutPower(3.4), 1);
+  assert.equal(burnoutPower(podiumAt), 0);
 });
 test("Crowd transitions respond to events and respect the final flag", () => {
   const c = new CrowdEvents();

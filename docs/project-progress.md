@@ -2,6 +2,33 @@
 
 The [original breakdown](../PROGRESS.md) is the planning baseline from 2027-01-02. It estimates **70% for graphics** and **75% for ApexLab overall**. Keep those estimates intact. Record subsequent work here with evidence, open checks and any revised estimate.
 
+## 2027-01-02 · Multiplayer presentation, race setup and podium
+
+The [client motion buffer](../src/roomMotion.ts) samples opponents against server simulation ticks, interpolates yaw over the short arc and limits extrapolation to 70 ms. Local prediction replays at most 150 ms of recent controls after an authoritative update. Small corrections ease into the rendered car and camera. The server sends a shared rounded display field and retains exact personal snapshots. Backpressure limits stale updates. Live resolution, secondary effects and frame limit controls work from Pause without reloading textures or the room. Saved graphics and the handling model are unchanged.
+
+The [visual checks](graphics-progress.md#multiplayer-motion-garage-exit-and-victory-cameras--2027-01-02) cover independent film skipping, spectators, garage exit, two multiplayer windows, the two five-second victory shots and a one-second trophy hold after the stage is revealed. Type checking and 64 focused tests passed. The original progress estimates remain unchanged. Cross-network testing on the affected laptops, sustained frame times and physical phone review remain open.
+
+## 2027-01-02 · Race opponents and presentation
+
+**Bot pace.** Quick Race and room hosts now share Low, Normal and Hard. Existing Easy settings map to Low. Low retains the former Hard pilot at 1.04. Normal and Hard use a cyclic braking profile, speed-dependent corner limits, yaw damping and countersteer. Hard also follows more closely and commits to a pass with less excess speed. This changes the built-in drivers' decisions. The vehicle solver, car parameters, player handling and training pilot at its default skill are unchanged.
+
+**Measured pace.** The [standing-start comparison](../tests/botPace.ts) uses the same car and starting slot at 240 Hz, one lap per circuit and surface, without traffic, draft or resets. Run `node --import tsx tests/botPace.ts` to write `artifacts/bot-pace.json`. Each circuit has equal weight in the mean percentage reduction in lap time. A missed finish, contact or departure from the road invalidates a baseline time.
+
+| Surface | Comparable Low runs | Normal improvement | Hard improvement |
+| --- | ---: | ---: | ---: |
+| Dry | 38 of 38 | 4.02% | 8.78% |
+| Wet | 23 of 38 | 2.51% | 5.61% |
+
+Normal and Hard completed 76 of 76 solo track and surface combinations each. Hard was quicker than Normal on every layout in both conditions. Old Hard retained as Low has 15 invalid wet runs. In eight-car checks with a former Hard driver on pole and contact enabled, the fastest Hard driver finished Spielberg dry in 95.53 s against 104.12 s and Short Oval wet in 37.97 s against 38.29 s. The former Hard driver did not finish wet Spa or wet Long Oval in the mixed-field check. Contact occurred in traffic. A separate all-Hard wet Spa field finished with four cars recording contact. Human win rates, extended stints and field behaviour across every venue remain open.
+
+**Presentation.** The [visual review log](graphics-progress.md#site-opening-new-grid-cut-and-victory-stop--2027-01-02) covers site-only playback, asset prefetch, the new [landscape and portrait edits](video.md#the-two-films), delayed countdown and three-second victory stop before the two-handed lift. The camera cut removes the entire driver entry. A supplied visor insert has unverified redistribution rights, documented in [ASSETS.md](../ASSETS.md#private-opening-film-inputs--2027-01-02). No changes to the original graphics estimates, human animation checklist or RL release gates.
+
+## 2027-01-02 · RL production-readiness audit
+
+The [RL production milestone](rl-production-milestone.md) audits the existing simulator bridge, observation and action contracts, reward terms, BC+PPO training, ONNX validation, inference parity, local queue and game integration. The repository has a working RL prototype and strong local verification. It does not yet have the multi-seed training evidence, production policy promotion and rollback, hosted-service controls, physical and human validation, or release certification needed for a production claim.
+
+The immediate gate is a reproducible five-seed evaluation with a frozen manifest and explicit thresholds. Existing estimates in `PROGRESS.md` remain unchanged because this audit records measured evidence and open gates rather than a revised completion percentage.
+
 ## 2027-01-02 · Opening films and podium
 
 The [video guide](video.md) records the HyperFrames, FFmpeg, Whisper and Edge TTS setup, four review movies and the game settings. The graphics loader stops as soon as the assets are ready. Quick Race and Time Trial use a twelve-second garage sequence. Online starts keep server timing. Sound effects follow game levels and Skip ends them.
@@ -81,3 +108,11 @@ The [first GitHub run](https://github.com/venkatesh-kn-12/RRC_Game-/actions/runs
 **Local repeat** — Type checking, 74 focused checks, lint, 129 tests and production build passed. Chrome repeated the race, replay, invitations and six-course budget checks. WebKit completed the race and replay with the software-runner viewport settings. Firefox completed a two-client room, invitation and race. These Windows checks used the local production build. Linux CI and hosted checks are separate.
 
 **Hosting** — The existing Render Blueprint and its single web service both followed `main` at inspection. The previous live commit was `f930324`. The [preview configuration](../render.yaml) selects `experiment/friends-preview-20270102` with automatic deployments still off. Review the Blueprint plan, verify the live commit and test a room on the deployed build before sharing. Keep the real-device and separate-network checks open.
+
+## 2027-01-02 · Friends’ preview live
+
+The approved Render sync changed one service branch and deployed [42f0a7c](https://github.com/venkatesh-kn-12/RRC_Game-/commit/42f0a7ceb9a823686cea81fd04db1d268d18218d) to [ApexLab](https://apexlab.onrender.com). The Blueprint and service follow the preview, and this release enables automatic deployments for later commits on the preview branch. GitHub main stayed at `f930324`. The GitHub archive matched all 334 tracked files. Private artwork and captures remain local.
+
+**Release checks** — [All five GitHub jobs](https://github.com/venkatesh-kn-12/RRC_Game-/actions/runs/53274317545) passed, including verification, Docker Compose and eleven scenarios each in Chromium, Firefox and WebKit. Each engine also passed the simulated wheel, export and benchmark controls. The deployed health endpoint, client assets, [visual check](graphics-progress.md#hosted-preview-checks), full race and replay passed in Chrome. Two browser sessions on one computer tested room code entry, leaving, rejoining by invitation, host controls, readiness and driving past 80 km/h over the hosted connection.
+
+**Next checkpoint** — For checklist item six, run a full eight-driver race over separate networks, test a reconnect and compare results. Check physical phones and high-refresh screens. Items two, four and five still need longer replay review, venue-specific detail and wet driving checks. No new completion percentage has been measured.

@@ -236,6 +236,18 @@ const assetUrls = {
     import.meta.url,
   ).href,
 };
+// Keep a single copy until the first consumer, even on a no-cache dev server.
+// These GLBs are self-contained. The normal loader can retry failed downloads.
+const warming = new Map<keyof typeof sizes, Promise<Blob | undefined>>();
+export function warmArt(files: ReturnType<typeof filesFor>) {
+  for (const file of files) {
+    if (warming.has(file)) continue;
+    warming.set(file, fetch(assetUrls[file], { priority: "low" })
+      .then((res) => res.ok ? res.blob() : undefined)
+      .catch(() => undefined));
+  }
+}
+
 export async function loadArt<T>(
   loader: { loadAsync: (url: string) => Promise<T> },
   file: keyof typeof sizes,
@@ -243,7 +255,14 @@ export async function loadArt<T>(
 ) {
   const url = assetUrls[file];
   if (!url) throw new Error("Missing game asset " + file);
-  const data = await loader.loadAsync(url);
-  report?.(file);
-  return data;
+  const blob = await warming.get(file);
+  warming.delete(file);
+  const temp = blob && URL.createObjectURL(blob);
+  try {
+    const data = await loader.loadAsync(temp || url);
+    report?.(file);
+    return data;
+  } finally {
+    if (temp) URL.revokeObjectURL(temp);
+  }
 }

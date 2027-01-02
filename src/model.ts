@@ -319,7 +319,7 @@ export function vehicle(
   }
   let startingFuel = 0,
     exposureTime = 1 / 60;
-  function pose(c: Car, driver = false, dt = 0, lag = 0, estimateSpin = false) {
+  function pose(c: Car, driver = false, dt = 0, lag = 0, estimateSpin = false, rearSpin = 0) {
     if (depth) depth.visible = driver;
     startingFuel = Math.max(startingFuel, c.fuel);
     g.position.set(c.x, 0, c.z);
@@ -343,7 +343,7 @@ export function vehicle(
         { pivot, rotor } = wheels[i];
       // Ghosts, replays and remote snapshots only carry chassis velocity.
       // The local car always retains each tyre's own signed rotation.
-      const omega = estimateSpin ? c.u / 0.35 : w.omega;
+      const omega = estimateSpin ? c.u / 0.35 + (i >= 2 ? rearSpin : 0) : w.omega;
       finish.exposure.setComponent(i, wheelExposure(omega, exposureTime));
       rotor.rotation.z = estimateSpin
         ? (rotor.rotation.z - omega * dt) % (Math.PI * 2)

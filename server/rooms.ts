@@ -10,6 +10,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { Circuit, tracks, clamp } from "../sim/tracks";
 import { roomCode } from "../shared/hosting";
 import { benchmarkCapacity, botCount, raceCapacity } from "../shared/grid";
+import { racePace } from "../shared/bots";
 import {
   advance,
   playerAids,
@@ -227,7 +228,7 @@ export function rooms(
               tick: 0,
               start: 0,
               cars: [],
-              skill: bounded(m.skill, 0.65, 1.1),
+              skill: racePace(m.skill),
             };
             active.set(code, room);
           } else room = active.get(roomCode(String(m.code)));
@@ -300,7 +301,7 @@ export function rooms(
             room.weather = weather;
             room.requestedBots = botCount(m.bots, 1, capacity);
             room.laps = Math.floor(bounded(m.laps, 1, 12));
-            room.skill = bounded(m.skill, 0.65, 1.1);
+            room.skill = racePace(m.skill ?? room.skill);
             room.contact = m.contact !== false;
             room.t = new Circuit({
               ...tracks[track],
@@ -498,7 +499,7 @@ export function rooms(
         r.tick++;
         steps++;
       }
-      if (frame % 3 === 0) {
+      if (frame % 3 === 0 && r.tick > 0) {
         const cars = r.cars.map(
           ({
             x,
@@ -552,8 +553,14 @@ export function rooms(
             damage,
           }),
         );
+        // Round only the visual field. Preserve every bit of each driver's
+        // simulation snapshot. Encode the common part once for the room.
+        const field = JSON.stringify(cars, (_, value) =>
+          typeof value === "number" ? Math.round(value * 10000) / 10000 : value);
         r.drivers.forEach((d, i) => {
-          send(d.socket, { cars, self: r.cars[i] });
+          const socket = d.socket;
+          if (socket.readyState !== 1 || socket.bufferedAmount > 16384) return;
+          socket.send(`{"tick":${r.tick},"cars":${field},"self":${JSON.stringify(r.cars[i])}}`);
         });
       }
     }

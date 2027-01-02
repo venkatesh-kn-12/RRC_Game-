@@ -62,9 +62,11 @@ test(
         laps: 3,
         track: 0,
         bots: 19,
+        skill: 1.04,
         benchmark: true,
       });
       assert.equal(host.bots, 7);
+      assert.equal(host.skill, 1.04);
       assert.equal(host.brakeHelp, false);
       const join = await ask(b, {
         cmd: "join",
@@ -76,10 +78,11 @@ test(
       assert.equal(join.brakeHelp, true);
       const configured = await ask(
         a,
-        { cmd: "configure", laps: 2, track: 0, bots: 99, contact: false },
+        { cmd: "configure", laps: 2, track: 0, bots: 99, contact: false, skill: 1.1 },
         (p) => p.laps === 2,
       );
       assert.equal(configured.bots, 6);
+      assert.equal(configured.skill, 1.1);
       assert.equal((await ask(a, { cmd: "start" })).start, 0);
       await ask(a, { cmd: "ready" }, (p) => p.drivers[0].ready);
       await ask(b, { cmd: "ready" }, (p) => p.drivers[1].ready);

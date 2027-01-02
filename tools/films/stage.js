@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import carData from "../../artifacts/car-review/studio.glb";
 import driverData from "../../artifacts/celebration/driver.glb";
+import crowdData from "../../artifacts/grandstand/spectators.glb";
+import bayData from "../../artifacts/grandstand/bay-ultra.glb";
 import { filmStage, filmLens } from "../../src/filmStage.ts";
 import { garageDirection } from "../../src/garageDirection.ts";
 
@@ -81,7 +83,55 @@ function loading(time, car, rotors, driver) {
   driver.position.x = car.position.x;
 }
 
+async function grandstandShot() {
+  const [{ scene: fans }, { scene: seating }] = await Promise.all(
+    [crowdData, bayData].map(data => loader.parseAsync(data.buffer, "")),
+  );
+  const stands = new T.Scene();
+  stands.background = new T.Color("#afcee3");
+  const bay = seating.getObjectByName("Bay");
+  bay.material.side = T.DoubleSide;
+  const sun = new T.DirectionalLight(0xffe4c1, 2.45);
+  sun.position.set(4, 6, 5);
+  stands.add(bay, sun, new T.HemisphereLight(0xdaf3ff, 0x908392, 1.65));
+  const people = [];
+  const types = [1, 4, 0, 7, 5, 0, 1, 5, 7, 4];
+  let seed = 609;
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+  for (let row = 0; row < 7; row++) {
+    let previous = -1;
+    for (let k = 0; k < 16; k++) {
+      const j = 16 * row + k;
+      const pool = row === 6 ? [2, 3, 6] : types;
+      let id;
+      do id = pool[Math.floor(random() * pool.length)]; while (id === previous);
+      previous = id;
+      const spectator = fans.getObjectByName("Fan" + id).clone();
+      spectator.material = spectator.material.clone();
+      spectator.material.color.setHSL(random(), .26, .82 + .14 * random());
+      spectator.position.set(1.12 + k * .638, 1.604 + .5 * row, -row + (row === 6 ? .39 : 0));
+      spectator.rotation.y = .11 * Math.sin(j * 4.1);
+      spectator.scale.setScalar(.955 + .08 * random());
+      stands.add(spectator);
+      people.push(spectator);
+    }
+  }
+  return (t) => {
+    const u = (t - 4.75) / 2.5;
+    camera.position.set(3.65 + 1.15 * u, 3.34, 3.35);
+    camera.lookAt(5.0 + .55 * u, 3.6, -2.1);
+    camera.fov = width < height ? 39 : 29;
+    camera.updateProjectionMatrix();
+    people.forEach((o,i) => {
+      const pose = (1 - Math.abs(((i * .37 + t * (.33 + .12 * Math.sin(i))) % 1) * 2 - 1)) * 2.95;
+      for (let j=0;j<3;j++) o.morphTargetInfluences[j] = Math.max(0, 1-Math.abs(j+1-pose));
+    });
+    renderer.render(stands,camera);
+  };
+}
+
 async function prepare() {
+  const crowd = GRID && await grandstandShot();
   const [{ scene: car }, data] = await Promise.all([
     loader.parseAsync(carData.buffer, ""),
     loader.parseAsync(driverData.buffer, ""),
@@ -151,6 +201,7 @@ async function prepare() {
   }
   const draw = (t) => {
     const time = REVIEW >= 0 ? REVIEW : t;
+    if (GRID && time >= 4.75 && time < 7.25) return crowd(time);
     if (GRID) garage(time);
     else loading(time, car, rotors, position);
     renderer.render(scene, camera);

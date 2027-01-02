@@ -58,6 +58,7 @@ try {
   );
   assert.equal(await player.inputValue("#bots"), "7");
   await guest.goto(invite);
+  await guest.click(".opening [data-go=Race]");
   assert.equal(await guest.inputValue("#code"), code);
   await guest.fill("#driver", "Sky");
   await guest.click("#join");
@@ -100,13 +101,17 @@ try {
   await player.click("#ready");
   await player.waitForSelector("#start:enabled");
   await player.screenshot({ path: "artifacts/room.png" });
+  await player.click("#start");
+  await Promise.all([player, guest].map(p => p.waitForSelector("button.skip")));
+  await guest.click("button.skip");
+  assert.equal(await player.locator("button.skip").count(), 1);
+  assert.equal(await guest.locator(".lights i.on").count(), 0);
   await Promise.all([
     ...[player, guest].map((page) =>
       page.waitForSelector(".lights i", {
         timeout: softwareGL ? 90000 : 45000,
       }),
     ),
-    player.click("#start"),
   ]);
   await Promise.all([player.keyboard.down("w"), guest.keyboard.down("w")]);
   await Promise.all(
@@ -119,6 +124,13 @@ try {
   await player.screenshot({ path: "artifacts/friends.png" });
   assert.ok(+(await player.locator(".speed").innerText()) > 0);
   assert.ok(+(await guest.locator(".speed").innerText()) > 0);
+  await player.keyboard.press("Escape");
+  await player.click(".liveGraphics summary");
+  await player.selectOption("#raceGraphics", "Low");
+  await player.selectOption("#raceTarget", "60");
+  await player.click("#resume");
+  await player.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(await player.locator(".skip").count(), 0);
   assert.deepEqual(errors, []);
   console.log("Two-browser invitation, host rules and race passed", code);
 } catch (e) {

@@ -1,6 +1,7 @@
 import { choices, customDefaults } from "./graphics";
 import { defaults, type Setup } from "../sim/physics";
 import { botCount, raceCapacity } from "../shared/grid";
+import { botLevel } from "../shared/bots";
 import { tracks, realStart, validate, type Layout } from "../sim/tracks";
 export const teams = [
   ["Veloce Ember", "#f11e19", "#ffffff"],
@@ -116,6 +117,7 @@ try {
 }
 if (!tracks[config.track]) config.track = realStart;
 config.bots = botCount(config.bots);
+config.difficulty = botLevel(config.difficulty);
 export const save = () => {
   try {
     localStorage.apexSettings = JSON.stringify(config);

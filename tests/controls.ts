@@ -51,6 +51,7 @@ try {
     });
   });
   await page.goto(process.env.APEX_URL || "http://127.0.0.1:4173");
+  await control("launch").waitFor();
   await page.waitForFunction(
     () => getComputedStyle(document.querySelector(".hero")!).opacity === "1",
   );
