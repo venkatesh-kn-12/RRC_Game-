@@ -592,6 +592,9 @@ function start(
     rate = 0,
     startTime = 0,
     ms = 0;
+  // Reset on actual visibility changes. A slow but visible software
+  // renderer still needs a complete F3 window, even below seven FPS.
+  document.addEventListener("visibilitychange", () => { startTime = 0; }, options);
   let lastSnap = -1;
   const snaps: ReplayPose[][] = [],
     previous = cars.map(sample),
@@ -1708,7 +1711,7 @@ function start(
       scale,
     );
     if (online && ++loadingFrames === 2) net.loaded();
-    if (!startTime || document.hidden || presentation > 0.15) {
+    if (!startTime || document.hidden) {
       startTime = now;
       frames = ms = gpuTotal = gpuSamples = 0;
       passTimer?.resetWindow();

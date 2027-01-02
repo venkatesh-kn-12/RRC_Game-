@@ -54,7 +54,8 @@ try {
     await page.keyboard.press("F3");
     await page.keyboard.down("w");
     await page.waitForFunction(
-      () => Number(document.querySelector(".speed")?.textContent) > 20,
+      () => Number(document.querySelector(".speed")?.textContent) > 20 &&
+        document.querySelector(".debug")?.textContent?.includes("draws"),
     );
     const stats = await page.locator(".debug").innerText();
     console.log(name, weather, stats);

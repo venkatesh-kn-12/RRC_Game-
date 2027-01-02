@@ -54,6 +54,10 @@ Dry dynamic shadows use filtered depth comparisons with about 2 cm of depth bias
 
 The [six-course test](../tests/courses.ts) selects Medium assets at 100% using Custom to keep a fixed 1366 × 768 buffer. The regular Medium preset uses 74%. Initial eight-car grids measured 439,837 triangles at Melbourne, 354,577 at Monaco, 428,974 at Sakhir, 412,963 at Singapore, 436,524 at Suzuka and 452,587 at Spa. Driver view shows part of the field. All six passed the existing triangle, draw and texture limits at the start and under acceleration. See [contact tests](../tests/rb22.test.ts), [caster tests](../tests/trackLight.test.ts) and [crowd tests](../tests/grandstand.test.ts).
 
+### Slow browser timing in the friends’ preview
+
+On [GitHub’s Linux runners](https://github.com/venkatesh-kn-12/RRC_Game-/actions/runs/53257232071), all three software WebGL engines reached the first Melbourne acceleration with a blank F3 readout. The game discarded the whole measurement window on every frame over 150 ms. It now resets on a visibility change, pause or context restoration and counts slow visible frames. The course test waits for both speed and an actual draw report. Grid, draw, triangle and texture limits are unchanged. The garage test checks both selected liveries and uses a 960 × 540 viewport on software runners. Repeat on the hosted build and physical devices before treating any run as a sustained performance result.
+
 ## Spielberg start lights
 
 2027-01-02 · Landmark pilot on one circuit. [Driver-height view](../art_source/references/gantry/driver.png) · [Front, side and three-quarter views](../art_source/references/index.html#gantry) · [Assets and licence](../ASSETS.md#spielberg-start-light-gantry).

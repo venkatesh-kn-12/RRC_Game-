@@ -65,3 +65,11 @@ The user approved a separate GitHub test branch, `experiment/friends-preview-202
 **Multiplayer** — A 240-second local run of `npm run soak` with eight clients, 2% simulated loss and 50, 150 and 300 ms round trips accepted 32 finishes in four completed rounds. Each included one reconnect. A fifth round was in progress at cutoff. There were zero replica mismatches. Of 9,542 server tick samples, 15 exceeded 16.67 ms. The 95th percentile was 4.45 ms and the maximum was 89.68 ms. The stress harness includes extra bots beyond the regular eight-seat limit. See the local `artifacts/soak-short.json` report.
 
 **Open** — Run a [real internet race](playtest.md) from separate networks and validate a hosted server. Automatic deployment is off. Physical phones, high-refresh hardware, sustained frame times, wet reflections over crests, longer replays and venue-specific lighting and landmarks still need work. The snapshot percentages remain historical estimates.
+
+## 2027-01-02 · Friends’ preview hosting and browser checks
+
+The [first GitHub run](https://github.com/venkatesh-kn-12/RRC_Game-/actions/runs/53257232071) passed verification and Docker Compose. All three Linux browser jobs failed on missing F3 samples. Chromium and WebKit also timed out in the garage and Firefox reported an error on invite navigation. See the [timing changes](graphics-progress.md#slow-browser-timing-in-the-friends-preview). A suspended audio context can now handle cancellation when the browser leaves a page.
+
+**Local repeat** — Type checking, 74 focused checks, lint, 129 tests and production build passed. Chrome repeated the race, replay, invitations and six-course budget checks. WebKit completed the race and replay with the software-runner viewport settings. Firefox completed a two-client room, invitation and race. These Windows checks used the local production build. Linux CI and hosted checks are separate.
+
+**Hosting** — The existing Render Blueprint and its single web service both followed `main` at inspection. The previous live commit was `f930324`. The [preview configuration](../render.yaml) selects `experiment/friends-preview-20270102` with automatic deployments still off. Review the Blueprint plan, verify the live commit and test a room on the deployed build before sharing. Keep the real-device and separate-network checks open.

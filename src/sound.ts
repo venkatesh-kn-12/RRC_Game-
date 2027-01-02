@@ -21,7 +21,13 @@ export class Sound {
     )
       return;
     if (this.ctx) {
-      if (this.ctx.state === "suspended") this.ctx.resume();
+      if (this.ctx.state === "suspended") {
+        // Following a room invite can unload the page before Firefox
+        // settles a pending resume. The next gesture can retry playback.
+        void this.ctx.resume().catch((error) => {
+          if (error.name !== "InvalidStateError") console.error(error);
+        });
+      }
       return;
     }
     let ctx: AudioContext;

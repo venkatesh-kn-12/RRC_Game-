@@ -1,6 +1,7 @@
 services:
   - type: web
     name: apexlab
+    branch: experiment/friends-preview-20270102
     runtime: docker
     plan: free
     region: singapore

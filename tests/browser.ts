@@ -81,12 +81,19 @@ try {
   await click("Circuits");
   await page.locator("[data-filter=Original]").click();
   await click("track0");
+  // Keep the WebGL garage interactive on CPU-only runners. Check
+  // selection after each real input before moving on to the next screen.
+  if (softwareGL) await page.setViewportSize({ width: 960, height: 540 });
   await click("Garage");
-  await click("team1");
-  await page.waitForTimeout(800);
+  await page.locator('[data-go="team1"]').press("Enter");
+  await page.locator('[data-go="team1"].selected').waitFor();
   await shot("showroom");
   await click("team0");
-  await click("Race");
+  await page.locator('[data-go="team0"].selected').waitFor();
+  if (softwareGL) await page.keyboard.press("Escape");
+  else await click("Race");
+  await page.locator('[data-go="mode2"]').waitFor();
+  if (softwareGL) await page.setViewportSize({ width: 1280, height: 720 });
   await click("mode2");
   await click("launch");
   await page.locator("#host").click();

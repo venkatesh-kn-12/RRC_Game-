@@ -8,6 +8,8 @@
 
 ### Deploy one service on Render
 
+For the friends’ preview, use `experiment/friends-preview-20270102`. The service branch is explicit in this revision of [render.yaml](../render.yaml). If an existing Blueprint reads `main`, switch its source to the preview and review the sync before applying it. A standalone web service uses its own **Settings → Branch**. Confirm the repository and linked branch, then select **Manual Deploy → Deploy latest commit** between races. Check the deployed commit, `/health` and a room invitation from a second browser. Keep a record of the previous branch and live commit for rollback. [Render branch settings](https://render.com/docs/blueprint-spec#branch) · [Manual deploys](https://render.com/docs/deploys#manual-deploys)
+
 1. Put the tested revision, including the packed runtime files in `assets/`, the ONNX files in `public/models/`, `shared/`, `Dockerfile` and `render.yaml`, on the GitHub branch you intend to deploy. Keep .env files, private art sources and captures local.
 2. In Render choose **New → Blueprint** and connect the repository and branch. Review [render.yaml](../render.yaml) before applying it. It selects a single Free Docker web service in Singapore. Change the name if taken, or the region if your players are closer to another location. The initial deploy uses the final game stage of the Dockerfile.
 3. Open the assigned HTTPS address. Check that `/health` returns `{"ok":true}`. Use the website address without a port. [Render handles HTTPS and secure WebSockets on the same port](https://render.com/docs/websocket).
