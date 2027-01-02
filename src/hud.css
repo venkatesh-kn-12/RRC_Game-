@@ -253,15 +253,8 @@
 .movie {
   position: absolute;
   inset: 0;
-  border-top: 9vh solid #050509;
-  border-bottom: 9vh solid #050509;
-  display: grid;
-  place-content: center;
-  text-align: center;
-}
-.movie h2 {
-  font-size: min(8vw, 7rem);
-  font-style: italic;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, #03040c70 115%);
 }
 .skip {
   position: absolute;
@@ -377,8 +370,11 @@
 
 .movie .subtitle {
   position: absolute;
-  bottom: 5%;
+  bottom: max(12%, 4.5rem);
   left: 50%;
+  width: max-content;
+  max-width: 85%;
+  text-align: center;
   transform: translateX(-50%);
   background: #050509cc;
   color: white;

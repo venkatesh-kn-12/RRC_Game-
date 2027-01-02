@@ -2,7 +2,16 @@
 
 Updated 2027-01-02 · Three.js 0.180.0 · WebGL 2 · TypeScript · Vite
 
-**Current checkpoint** — Review [RB22 shadows and spectator detail](#rb22-shadows-and-spectator-detail) in the friends’ preview. Check the front wing and tyres on steep banks, kerbs, replay cuts and slow devices. The sustained 8.3 ms target and physical device checks are open. See the [milestone log](project-progress.md) for the original estimates.
+**Current checkpoint** — Review the [opening films](video.md#the-two-films) in both orientations and the [trophy lift](previews/films/podium.png) after a three-car finish. The [RB22 shadow and spectator checks](#rb22-shadows-and-spectator-detail), physical phone tests and sustained 8.3 ms target remain open. See the [milestone log](project-progress.md) for the original estimates.
+
+## Opening films and podium · 2027-01-02
+
+- The red night loop ends when graphics are ready. The skippable garage scene adapts to the event and runs before local starts. [Four review films](video.md#the-two-films) passed full decoding at 24 fps in 1280 × 720 and 720 × 1280. These are offline renders with sound. The game uses a compact loading video and a live garage scene.
+- The podium starts on the finish frame. The winner raises the original gold cup using both hands. Both runners-up turn inward and clap at different times. Reduced motion shows the raised pose. The stage includes the winning car and three distinct helmeted drivers for a full field.
+- Blender 5.3.1 checks covered the [front](previews/films/award-front.png), [side](previews/films/award-side.png), [three-quarter angle](previews/films/award-three-quarter.png) and [full stage](previews/films/podium.png). The first bowl overlapped the visor and the centre panel crowded the raised cup. The final pass raised the bowl by 72 mm and the panel by 200 mm. The cup ranges from 1,444 to 5,476 triangles across four tiers.
+- All four packed tiers passed validation. The [motion test](../tests/celebration.test.ts) sampled 121 poses per tier over two seconds. Each hand stayed within 35 mm of its grip, the cup rose over 570 mm and both claps repeated. Driver and stage together weigh 193,968 bytes at Low and 343,088 bytes at Ultra.
+- Local production preview in isolated Chrome 159.0.8154.113 on Intel Iris Xe via ANGLE D3D11, Medium, Clear, Short Oval. At 1024 × 600 with a 757 × 444 drawing buffer, a three-car Quick Race ran through eight shots, the live countdown and a 30.967 s auto-driven lap. The winner held the cup overhead with both runners-up visible and clapping. Highlights returned to the raised pose. The close tracking shot crops the top of the helmet in landscape.
+- Chrome touch emulation at 390 × 844 showed the portrait loop and blue single-car Time Trial. Rotation to 844 × 390 kept the captions and Skip button accessible. Tapping Skip reached the live grid at 624 × 288 internal resolution. Both video requests returned HTTP 200. No page or console errors. Local evidence is in `artifacts/film-check-1798902459188/`. Physical phone checks, reduced motion, online timing and sustained FPS remain open.
 
 ## How to maintain this file
 
@@ -25,7 +34,7 @@ Historical estimates were 50–55% after Sunset and 55–60% after Night. The la
 | Replay | First pass in review | Director, TV, kerb, wheel, onboard, drone and free camera. One-lap finish, overtake replay and results return checked. Longer races and shot obstructions remain open. |
 | Audience and grandstand | Spielberg approved, 38 layouts fitted | Eight bases, three viewing distances, four quality levels and four environment themes. Per-bay culling and projected spectator detail passed the six-course grid check. |
 | Environment | Shared bridge | All 38 layouts have a running clock, two synchronized light banks and circuit signs. More venue-specific buildings, landmarks and vegetation remain open. |
-| Driver and podium | Accepted for now | Closed visors, three suit colours, stepped podium, parked winning RB22 and delayed victory gesture. Liquid spray removed until a later animation pass. |
+| Driver and podium | Motion review due | Closed visors, three suit colours, stepped podium, parked winning RB22, immediate trophy lift and applause. Liquid spray remains deferred. |
 | Circuit rollout | Shared features checked on 38 layouts | Automated pack, geometry, lamp, camera and smoke checks. Local landmarks, exact braking marks and boards are venue-specific. Remaining layouts need visual and timing checks. |
 | Performance and release | Open | Measure effect costs under stable conditions. Verify sustained laptop performance, high-refresh hardware, mobile hardware and multiplayer. No graphics release has been deployed from this worktree. |
 

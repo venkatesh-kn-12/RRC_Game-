@@ -232,6 +232,23 @@ The 2027-01-02 revision uses the existing per-wheel telemetry and procedural vol
 
 The menu, racing, last-lap and podium music, event cues, noise layers and motor oscillators are original Web Audio synthesis in src/score.ts and src/sound.ts, MIT. No samples or recordings were imported. The opening timeline, ceremony effects, procedural scenery and animation code are original MIT work. Loaded characters, movements and cars retain the asset terms above. The WebM demonstrations record this game and its credited backgrounds.
 
+## Loading and garage films, winner’s cup and applause · 2027-01-02
+
+- [Review movies](docs/video.md#the-two-films) and `public/loading-wide.mp4` and `public/loading-phone.mp4` use the modified model [“2026 Redbull RB22”](https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383) by Dave Love (@Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [Formula car](#formula-car) for prior modifications. These shots omit race vinyl, brands and numeric instrumentation. New lighting, camera work and original synthesised sound effects were made for this project. The game retains its clickable garage credit.
+- The [driver](#helmeted-drivers-and-winners-podium) reuses the clothed CC0 MPFB base, closed helmet and existing user-supplied Mixamo motion under the terms recorded above. The garage adds arm posing and a seated helmet. Two new Blender actions use the existing planted stance for a two-handed raise and looping applause. The private source FBX and editable files stay local.
+- The unbranded gold cup, two handles, onyx foot, panel placement and new motion work are original project additions under MIT. Blender sources are `art_source/celebration-awards.blend` and `art_source/celebration-cup.blend`. The existing four driver and stage tiers in `assets/celebration/` now contain the actions and prop. The [podium review](docs/previews/films/podium.png) uses the same car and driver credits. No new third-party models, textures or music were added.
+
+## Private opening film inputs · 2027-01-02
+
+The user supplied the following files locally. [Review notes](docs/video.md#footage-review) cover sampled frames only. Originals stay unchanged. No source footage, music or test audio was added to the game.
+
+| Source | Provenance and use |
+| --- | --- |
+| `style reference/Video-30560.mp4`, `Video-79989.mp4`, `Video-97725.mp4` | Third-party edits, creators and licences unverified. Lighting, camera and framing study only. |
+| `raw videos/ApexLab-drive.webm` | Earlier gameplay recording. Underlying assets retain their original terms. Reviewed for the garage-to-grid handoff. |
+| `raw videos/Driver_entering_racing_car_e7af8818.mp4`, `Racing_driver_entering_cockpit_b4df13f2.mp4`, `Racing_driver_prepares_and_starts_6e957fb3.mp4`, `Racing_driver_prepares_for_race_554c41b3.mp4` | User-provided footage, origins and redistribution rights unverified. Inspected low-resolution samples. The last clip also supplied a one-second local video encoding test. |
+| `artifacts/video-engine/` | Ignored diagnostics only. Includes local samples, original synthetic colour tests and a generic Edge TTS voice check. No licence for release of the speech test assumed. |
+
 ## Verification and extension
 
 The benchmark dashboard, device monitor, extension indicator, mock track and practice page artwork are original HTML, CSS, SVG and Canvas work under MIT, in src/benchmark.*, public/controllers.*, extension/bridge.js and src/adapterPage.ts. The packaged ONNX engine is copied from the installed onnxruntime-web distribution under MIT. Its licence is in extension/LICENSE.txt. The test pages reuse the original mark and locally trained actors above.

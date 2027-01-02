@@ -1,4 +1,5 @@
 const types = new Map([
+  ["mp4", "video/mp4"],
   ["mjs", "text/javascript; charset=utf-8"],
   ["wasm", "application/wasm"],
   ["glb", "model/gltf-binary"],

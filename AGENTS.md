@@ -5,7 +5,7 @@
 - Start with [PROJECT_MAP.md](PROJECT_MAP.md). Read only the files relevant to the task. Keep the map short and update it when folders or main files change roles.
 - Keep [PROGRESS.md](PROGRESS.md) as the original planning snapshot. At each milestone, compare the work with its checklist and update [the project log](docs/project-progress.md) with completed work, evidence and remaining checks. Keep estimates separate from measured results.
 - After a change, run only the type check (`npm run check`) and tests covering the changed files. Run the full suite and build (`npm run verify`) only before a commit.
-- Do not playtest in the browser or take screenshots unless the user explicitly asks. Give the user 3–5 short steps to check the change themselves. Treat browser checklists in the docs as manual instructions.
+- Before each push, check the affected game flow in a browser and inspect how it looks. Use a local build and keep review screenshots under `artifacts/`. For other work, only playtest or take screenshots on explicit request. Give the user 3–5 short steps to check the change themselves. Treat other browser checklists in the docs as manual instructions.
 - Write physics and game logic checks as scripts that print only pass/fail and any failing values.
 - Trim long output to errors only. Do not include full logs.
 - Render one low-resolution image per check. After at most three fix rounds, stop and ask the user before continuing.

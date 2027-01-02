@@ -2,6 +2,14 @@
 
 The [original breakdown](../PROGRESS.md) is the planning baseline from 2027-01-02. It estimates **70% for graphics** and **75% for ApexLab overall**. Keep those estimates intact. Record subsequent work here with evidence, open checks and any revised estimate.
 
+## 2027-01-02 · Opening films and podium
+
+The [video guide](video.md) records the HyperFrames, FFmpeg, Whisper and Edge TTS setup, four review movies and the game settings. The graphics loader stops as soon as the assets are ready. Quick Race and Time Trial use a twelve-second garage sequence. Online starts keep server timing. Sound effects follow game levels and Skip ends them.
+
+The [graphics record](graphics-progress.md#opening-films-and-podium--2027-01-02) covers the immediate two-handed lift, applause and Blender checks. This advances the driver and podium portion of item three in the original checklist. Pit crew and broader realism work remain open. The original estimates are unchanged.
+
+The type check, focused tests, four packed asset checks, video decoding, lint, 133 tests and production build passed locally. Chrome ran a three-car Quick Race through the podium and Highlights. Touch emulation covered portrait Time Trial, rotation and Skip. No browser errors were reported. Physical phone, reduced motion and multiplayer start checks remain open. This pass stays local for the user to push.
+
 ## 2027-01-02 · Advanced tyre smoke
 
 The first item on the checklist is implemented for live dry driving. The player's car and nearby simulated opponents can leave separate trails from each slipping tyre. The [graphics record](graphics-progress.md#tyre-smoke--2027-01-02) covers quality settings, limitations and test conditions.

@@ -9,6 +9,7 @@ const cells: Record<Mood, number[]> = {
   podium: [5, 9, 12, 16, 14, 21, 19, 12],
 };
 export class Score {
+  film = false;
   mood: Mood = "menu";
   step = 0;
   next = 0;
@@ -69,7 +70,7 @@ export class Score {
     const c = this.ctx;
     if (c.state !== "running") return;
     const t = c.currentTime,
-      soft = config.quiet || config.mute || !config.music;
+      soft = this.film || config.quiet || config.mute || !config.music;
     this.gain.gain.setTargetAtTime(
       soft
         ? 0

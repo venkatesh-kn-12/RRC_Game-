@@ -1,6 +1,70 @@
 import { Score } from "./score";
 import { config } from "./state";
 export class Sound {
+  private filmSource?: AudioBufferSourceNode;
+  private filmWorker?: Worker;
+  private filmBuffers = new Map<
+    boolean,
+    { key: string; buffer: AudioBuffer }
+  >();
+  startFilm(grid: boolean) {
+    this.stopFilm();
+    if (!this.ctx || !this.master || config.mute) return;
+    if (this.score) {
+      this.score.film = true;
+      this.score.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.025);
+    }
+    const ctx = this.ctx,
+      master = this.master,
+      start = ctx.currentTime;
+    const key = config.effects + "/" + config.engine;
+    const play = (buffer: AudioBuffer) => {
+      const offset = ctx.currentTime - start;
+      if (grid && offset >= buffer.duration) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = !grid;
+      source.connect(master);
+      source.start(0, offset % buffer.duration);
+      this.filmSource = source;
+    };
+    const entry = this.filmBuffers.get(grid);
+    if (entry?.key === key) return play(entry.buffer);
+    // Keep first-use synthesis off the render thread. A short load can
+    // finish before the worker returns, in which case no sound is started.
+    if (typeof Worker === "undefined") return;
+    try {
+      const worker = new Worker(
+        new URL("./filmSound.worker.ts", import.meta.url),
+        { type: "module" },
+      );
+      this.filmWorker = worker;
+      worker.onmessage = ({ data }) => {
+        if (this.filmWorker !== worker) return;
+        worker.terminate();
+        this.filmWorker = undefined;
+        const buffer = ctx.createBuffer(1, data.samples.length, data.rate);
+        buffer.getChannelData(0).set(data.samples);
+        this.filmBuffers.set(grid, { key, buffer });
+        play(buffer);
+      };
+      worker.postMessage({
+        grid,
+        effects: config.effects,
+        engine: config.engine,
+      });
+    } catch {
+      // A blocked audio worker must not prevent starting a race.
+    }
+  }
+  stopFilm() {
+    this.filmWorker?.terminate();
+    this.filmWorker = undefined;
+    this.filmSource?.stop();
+    this.filmSource?.disconnect();
+    this.filmSource = undefined;
+    if (this.score) this.score.film = false;
+  }
   score?: Score;
   side?: StereoPannerNode;
   pass?: OscillatorNode;

@@ -5,7 +5,13 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { levels, celebrationFiles, packBytes } from "../src/graphics";
-import { makeDriver, podiumPalette, podiumFraming } from "../src/celebration";
+import {
+  ceremonyArt,
+  makeDriver,
+  podiumPalette,
+  podiumFraming,
+  podiumGesture,
+} from "../src/celebration";
 import { podiumPlaces } from "../src/events";
 
 test("the four ceremony packs contain closed helmets, independent Mixamo rigs and three steps", async () => {
@@ -38,11 +44,7 @@ test("the four ceremony packs contain closed helmets, independent Mixamo rigs an
     const [driver, stage] = await Promise.all(
       bytes.map((data) => loader.parseAsync(Uint8Array.from(data).buffer, "")),
     );
-    const art = {
-      driver: driver.scene,
-      stage: stage.scene,
-      clip: driver.animations[0],
-    };
+    const art = ceremonyArt(driver.scene, driver.animations, stage.scene);
     const places = podiumPlaces(["#e13c23", "#3344ff", "#0000aa"]);
     const actors = places.map(({ rank, color }) => {
       const { suit, accent } = podiumPalette(rank, color);
@@ -83,6 +85,67 @@ test("the four ceremony packs contain closed helmets, independent Mixamo rigs an
     );
     assert.ok(wrist(1).equals(original));
     assert.notEqual(actors[0].bone("Head"), actors[1].bone("Head"));
+    const players = places.map(({ height, x, rank }) => {
+      const actor = makeDriver(
+        { driver: art.driver, clip: rank === 1 ? art.lift : art.clap },
+        "#182334",
+        "#ed5117",
+      );
+      actor.figure.position.set(x, height, 0);
+      art.stage.add(actor.figure);
+      return actor;
+    });
+    const gesture = podiumGesture(art, players);
+    const gap = (i: number) =>
+      players[i]
+        .bone("LeftHandMiddle1")
+        .getWorldPosition(new T.Vector3())
+        .distanceTo(
+          players[i].bone("RightHandMiddle1").getWorldPosition(new T.Vector3()),
+        );
+    gesture(0, false);
+    const initial = art.cup.position.y;
+    const gaps: number[][] = [[], []];
+    for (let frame = 0; frame <= 120; frame++) {
+      gesture(frame / 60, false);
+      for (const [side, name] of [
+        [-1, "Right"],
+        [1, "Left"],
+      ] as const) {
+        const point = players[0]
+          .bone(name + "HandMiddle1")
+          .getWorldPosition(new T.Vector3());
+        const grip = art.cup.position.clone();
+        grip.x += 0.17 * side;
+        assert.ok(
+          point.distanceTo(grip) < 0.035,
+          level + " grip " + frame + " " + point.distanceTo(grip),
+        );
+      }
+      if (frame === 12) assert.ok(art.cup.position.y > initial + 0.025);
+      gaps[0].push(gap(1));
+      gaps[1].push(gap(2));
+    }
+    assert.ok(art.cup.position.y > initial + 0.57);
+    for (const cycle of gaps) {
+      assert.ok(
+        Math.min(...cycle) < 0.06 && Math.max(...cycle) > 0.29,
+        level + " clap",
+      );
+      assert.ok(
+        cycle.filter((d, i) => i && d < 0.09 && cycle[i - 1] >= 0.09).length >=
+          3,
+      );
+    }
+    const high = art.cup.position.clone();
+    gesture(0, true);
+    assert.ok(art.cup.position.distanceTo(high) < 0.001);
+    assert.ok(gap(1) < 0.06 && gap(2) < 0.06);
+    for (const count of [1, 2]) {
+      const partial = podiumGesture(art, players.slice(0, count));
+      partial(0, false);
+      assert.ok(Math.abs(art.cup.position.y - initial) < 0.001);
+    }
   }
 });
 
@@ -103,6 +166,7 @@ test("the winner's car and helmets fit in the space left by the results panel", 
       for (const v of [
         new T.Vector3(2.98 * side, 0, 3.25),
         new T.Vector3(2.1 * side, 3.2, 0),
+        new T.Vector3(0.21 * side, 3.5, 0.53),
       ]) {
         v.project(camera);
         const px = ((v.x + 1) * w) / 2,

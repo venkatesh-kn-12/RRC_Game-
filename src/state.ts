@@ -60,7 +60,6 @@ const initial = {
   flashes: false,
   ceremony: true,
   burnout: false,
-  once: true,
   mute: false,
   lowMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
   contrast: false,

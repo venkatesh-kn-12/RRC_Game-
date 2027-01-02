@@ -65,6 +65,7 @@ import { lights, studio, buildTrack, rise, slope } from "./world";
 import { hud } from "./hud";
 import { fullscreenButton } from "./fullscreen";
 import { cinematic, celebration } from "./film";
+import { garageSeconds } from "./garageDirection";
 import { loadCeremony, type CeremonyArt } from "./celebration";
 type Frame = Pick<Car, "d" | "x" | "z" | "yaw" | "u" | "gear" | "steer" | "s">;
 const sample = (c: Frame): Frame => ({
@@ -330,6 +331,7 @@ function start(
       );
     cancelAnimationFrame(raf);
     abort.abort();
+    audio.stopFilm();
     audio.update();
     audio.score?.set("menu");
     audio.spatial(1000, 0, 0, 0, 0);
@@ -548,17 +550,17 @@ function start(
       !online &&
       !sandbox &&
       !cfg.lowMotion &&
-      (again || (cfg.intro && (!cfg.once || !localStorage.apexSeen))),
+      (again || cfg.intro),
     filmTime = 0,
     count = sandbox ? 0 : 5.15,
     elapsed = 0;
   let sceneFilm: ReturnType<typeof cinematic> | undefined;
   if (intro && cast) {
-    studio(room);
     const show = vehicle(levels, cfg.team);
     show.paintwork.color.copy(hero.paintwork.color);
-    room.add(show.g);
-    sceneFilm = cinematic(room, camera, show, t, capture.event, cast);
+    const rival = total > 1 ? vehicle(levels,1,false) : undefined;
+    if (rival) rival.paintwork.color.copy(models[1].paintwork.color);
+    sceneFilm = cinematic(room, camera, show, t, capture.event, cast, rival);
     void renderer.compileAsync(scene, camera).catch(() => {});
   } else intro = false;
   const input = neutral(),
@@ -681,13 +683,12 @@ function start(
   function pause() {
     if (onLap) return;
     if (intro) {
-      if (filmTime >= 19.8) {
+      if (filmTime >= garageSeconds) {
         cinematicLaunch = true;
-        localStorage.apexSeen = "1";
         view = 0;
       }
       intro = false;
-      filmTime = 20;
+      audio.stopFilm();
       app.querySelector(".movie")?.remove();
       app.querySelector(".skip")?.remove();
       snapCamera = true;
@@ -784,11 +785,12 @@ function start(
   if (online || duel)
     $("lab").querySelector<HTMLElement>("[data-go=auto]")!.hidden = true;
   if (intro) {
+    audio.startFilm(true);
     app
       .querySelector(".hud")!
       .insertAdjacentHTML(
         "afterend",
-        '<div class="movie"><h2></h2><span class="subtitle"></span></div><button class="skip secondary">Skip  ·  Space</button>',
+        '<div class="movie"><span class="subtitle" aria-live="polite"></span></div><button class="skip secondary">Skip  ·  Space</button>',
       );
     app.querySelector<HTMLElement>(".skip")!.onclick = pause;
   }
@@ -1234,11 +1236,9 @@ function start(
       app.querySelector(".subtitle")!.textContent = cfg.captions
         ? shot.cue
         : "";
-      app.querySelector(".movie h2")!.textContent =
-        filmTime > 16 ? "APEXLAB" : "";
       renderer.render(room, camera);
       capture.frame("cinematic", now, scale);
-      if (filmTime >= 19.8) pause();
+      if (filmTime >= garageSeconds) pause();
       raf = requestAnimationFrame(render);
       return;
     }
@@ -1249,10 +1249,7 @@ function start(
     const sceneTime = replay?.time ?? elapsed;
     const sceneStep = replay ? (replay.paused ? 0 : dt * replay.rate) : dt;
     const since = elapsed - finishTime,
-      podium =
-        finished &&
-        since > (cfg.lowMotion || retired || !ceremony ? 0.15 : 3.4) &&
-        !replay;
+      podium = finished && !replay;
     const particles = gfx.particles && resolution.enabled("particles");
     rain?.begin(sceneTime, cfg.lowMotion || podium || !particles, subject.u, subject.yaw);
     $("result").hidden = !podium;
@@ -1395,7 +1392,7 @@ function start(
       audio.click(light ? 540 : 1010, 0.32);
       lastLight = light;
       if (!light) {
-        say(cinematicLaunch ? "APEXLAB · GO!" : "GO!", 1.1);
+        say("GO!", 1.1);
         audio.score?.cue("start");
         capture.event("music:start");
       }

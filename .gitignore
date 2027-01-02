@@ -9,6 +9,8 @@ dist-ssr/
 
 # Local captures, release bundles, logs and test reports
 artifacts/
+/raw videos/
+/style reference/
 art_source/mixamo/
 art_source/references/
 art_source/rb22.bin

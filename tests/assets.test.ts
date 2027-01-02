@@ -12,6 +12,8 @@ test("the production server accepts Vite module and worker filenames", () => {
   }
   assert.equal(assetType("index.html"), "text/html; charset=utf-8");
   assert.equal(assetType("showroom.webp"), "image/webp");
+  assert.equal(assetType("loading-phone.mp4"), "video/mp4");
+  assert.equal(assetType("loading-wide.mp4"), "video/mp4");
 });
 
 test("production assets reject empty segments, nested paths and unknown types", () => {

@@ -11,6 +11,8 @@
 | `src/carShadow.ts` | Shared RB22 contact mask, wheel centres and selection of moving shadow casters. |
 | `src/graphics.ts`, `budget.ts`, `pacing.ts`, `benchmark.ts`, `passTimer.ts` | Quality, resource limits, pacing, benchmarks and F3 GPU timings. |
 | `src/film.ts`, `celebration.ts`, `events.ts` | Opening sequence, helmeted drivers, podium staging and race event effects. |
+| `tools/video.mjs`, `tools/films/`, [video guide](docs/video.md) | HyperFrames exports, source inventory and `public/loading-*.mp4` loops. |
+| `src/garageDirection.ts`, `filmStage.ts`, `filmSound.ts`, `filmSound.worker.ts` | Live and offline camera shots, driver poses, lighting and original effects. |
 | `src/daylight.ts`, `sunset.ts`, `night.ts`, `shadowGrid.ts` | Lighting, atmosphere and shadow camera stabilization. |
 | `src/rain.ts`, `rainSurface.ts`, `gpu.ts` | Rain and tyre spray, puddles and reflections, post-processing and shadows. |
 | `src/tyreSmoke.ts` | Dry tyre smoke emission, world-space trails and depth-aware rendering. |

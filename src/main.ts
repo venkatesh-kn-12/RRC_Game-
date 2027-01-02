@@ -119,7 +119,6 @@ function setup() {
       field("camera", "Starting view", ["Chase", "Driver", "Top"]) +
       field("line", "Racing line") +
       field("intro", "Pre-race cinematic") +
-      field("once", "Skip after first viewing") +
       field("ceremony", "Podium ceremony") +
       field("burnout", "Victory burnout") +
       '<div class="actions">' +
@@ -404,6 +403,72 @@ function garage() {
     </div><div class="garageHelp">Drag to rotate · Scroll to zoom</div></section>`;
 }
 let generation = 0;
+function loadingFilm(showTrack: boolean) {
+  app.innerHTML = `<div class="loading filmLoad">
+    <div class="assetStatus">
+      ${showTrack ? mapData(cfg.track).svg : ""}
+      <progress max="1" aria-label="Preparing graphics"></progress>
+      <span aria-live="polite">Preparing graphics…</span>
+    </div>
+  </div>`;
+  const root = app.querySelector<HTMLElement>(".filmLoad")!;
+  root.style.setProperty("--paint", cfg.color || teams[cfg.team][1]);
+  if (cfg.lowMotion) return () => {};
+  const screen = matchMedia("(orientation: portrait)");
+  let cancel = () => {};
+  function begin() {
+    cancel();
+    const abort = new AbortController();
+    const video = document.createElement("video");
+    video.playsInline = video.muted = video.loop = true;
+    video.setAttribute("aria-hidden", "true");
+    root.prepend(video);
+    let url = "";
+    cancel = () => {
+      abort.abort();
+      video.onplaying = video.onerror = null;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      video.remove();
+      if (url) URL.revokeObjectURL(url);
+      audio.stopFilm();
+    };
+    video.onplaying = () => {
+      if (!video.classList.contains("playing")) {
+        video.classList.add("playing");
+        audio.startFilm(false);
+      }
+    };
+    video.onerror = cancel;
+    // Give the graphics requests priority. A short load never waits on a video.
+    // A local blob supports looping on phones even on a non-range server.
+    void fetch(screen.matches ? "/loading-phone.mp4" : "/loading-wide.mp4", {
+      signal: abort.signal,
+      priority: "low",
+    })
+      .then((res) => {
+        if (!res.ok) throw Error("Video unavailable");
+        return res.blob();
+      })
+      .then((blob) => {
+        if (abort.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        video.src = url;
+        return video.play();
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) cancel();
+      });
+  }
+  screen.addEventListener("change", begin);
+  begin();
+  return () => {
+    screen.removeEventListener("change", begin);
+    cancel();
+  };
+}
+
 export async function go(action: string) {
   if (!action) return;
   if (action === "fullscreen") return toggleFullscreen(notice);
@@ -552,18 +617,16 @@ export async function go(action: string) {
     editor();
     return;
   }
-  app.innerHTML =
-    '<div class="loading">' +
-    logo +
-    '<span class="tiny">Preparing ' +
-    (page === "Garage" ? "garage" : esc(tracks[cfg.track].name)) +
-    '</span><div class="assetStatus"><progress max="1"></progress><span>Preparing graphics…</span></div></div>';
+  cleanup = loadingFilm(page === "launch" || page === "online");
   try {
     const start = await (await import("./race")).prepareRace(page);
     if (g !== generation) return start.cancel();
+    cleanup();
+    cleanup = () => {};
     if (page === "Garage") garage();
     cleanup = start(page, mode);
   } catch (e) {
+    if (g !== generation) return;
     console.error(e);
     go("Race");
     notice("Unable to load 3D. Check WebGL 2 support.");

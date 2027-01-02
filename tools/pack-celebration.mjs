@@ -1,4 +1,4 @@
-// Use the Blender exports from celebration_driver.py. No source FBX or study is shipped.
+// Run celebration_awards.py on the Blender driver before packing the ceremony.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -28,9 +28,11 @@ const inspect = (file) => {
 try {
   const sizes = {};
   for (const [tier, budget, texture] of tiers) {
-    const input = join(cache, "driver.glb");
+    const input = join(cache, "awards.glb");
     const output = join(dest, "driver-" + tier + ".glb");
-    const ratio = Math.min(1, (budget * 0.965) / inspect(input).triangles);
+    const ratio = process.argv.includes("--check")
+      ? 1
+      : Math.min(1, (budget * 0.965) / inspect(input).triangles);
     if (!process.argv.includes("--check"))
       execFileSync(
         packer,
@@ -65,15 +67,21 @@ try {
         { windowsHide: true, stdio: "pipe" },
       );
     const { doc, bytes, triangles } = inspect(output);
-    const seconds = Math.max(
-      ...doc.animations[0].samplers.map((s) => doc.accessors[s.input].max[0]),
-    );
+    const duration = (name) =>
+      Math.max(
+        ...doc.animations
+          .find((a) => a.name === name)
+          .samplers.map((s) => doc.accessors[s.input].max[0]),
+      );
+    const seconds = duration("Victory");
     if (
       triangles > budget ||
       triangles < budget * 0.48 ||
       doc.skins?.[0].joints.length !== 52 ||
       doc.skins.length !== 1 ||
-      doc.animations?.length !== 1 ||
+      doc.animations?.length !== 3 ||
+      Math.abs(duration("Lift") - 1.6) > 0.04 ||
+      Math.abs(duration("Applause") - 28 / 60) > 0.04 ||
       Math.abs(seconds - 512 / 60) > 0.05 ||
       doc.nodes.some((n) => n.mesh != null && n.skin !== 0) ||
       !doc.extensionsUsed.includes("EXT_meshopt_compression") ||
@@ -115,7 +123,7 @@ try {
       );
     const venue = inspect(stage);
     if (
-      !["Stage", "Step1", "Step2", "Step3"].every((label) =>
+      !["Stage", "Step1", "Step2", "Step3", "WinnersCup"].every((label) =>
         venue.doc.nodes.some((n) => n.name === label),
       ) ||
       !venue.doc.extensionsUsed.includes("EXT_meshopt_compression")
@@ -127,15 +135,22 @@ try {
   const files = JSON.parse(readFileSync(manifest, "utf8"));
   const check = process.argv.includes("--check");
   for (const [tier, driver] of Object.entries(sizes)) {
-    for (const [kind, size] of [["driver", driver.bytes], ["podium", driver.podium.bytes]]) {
+    for (const [kind, size] of [
+      ["driver", driver.bytes],
+      ["podium", driver.podium.bytes],
+    ]) {
       const name = `celebration/${kind}-${tier}.glb`;
-      if (check && files[name] !== size) throw Error(`${name} expected ${size}, recorded ${files[name]}`);
+      if (check && files[name] !== size)
+        throw Error(`${name} expected ${size}, recorded ${files[name]}`);
       files[name] = size;
     }
   }
   if (!check) {
     writeFileSync(manifest, JSON.stringify(files, null, 2) + "\n");
-    writeFileSync(join(cache, "driver-sizes.json"), JSON.stringify(sizes, null, 2));
+    writeFileSync(
+      join(cache, "driver-sizes.json"),
+      JSON.stringify(sizes, null, 2),
+    );
   }
   console.log("PASS");
 } catch (e) {
