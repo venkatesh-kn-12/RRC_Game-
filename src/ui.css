@@ -1077,3 +1077,82 @@ output {
     font-size: 0.8rem;
   }
 }
+
+.gpuNote,
+.packSizes small {
+  display: block;
+  color: #a9b3bf;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.gpuNote {
+  padding: 8px 0 14px;
+}
+.gpuNote.warn {
+  color: #ffc889;
+}
+.advancedGraphics:not([hidden]) {
+  border-left: 2px solid #fc3e2d;
+  padding-left: 14px;
+}
+.packSizes {
+  margin: 14px 0;
+}
+.packSizes summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.packSizes .row {
+  padding: 5px 0;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.testLink {
+  margin-bottom: 14px;
+}
+.assetStatus {
+  width: min(350px, 80vw);
+  text-align: center;
+  font: 13px/1.6 system-ui;
+}
+.assetStatus progress {
+  accent-color: #ff4836;
+  width: 100%;
+  display: block;
+  height: 7px;
+  margin-bottom: 8px;
+}
+@media (any-pointer: coarse) and (orientation: landscape) {
+  dialog {
+    max-height: calc(
+      100dvh - max(10px, env(safe-area-inset-top)) -
+        max(10px, env(safe-area-inset-bottom))
+    );
+  }
+  .hud .raceBar {
+    top: max(8px, env(safe-area-inset-top));
+  }
+  .hud .frameMeter {
+    right: max(2vw, env(safe-area-inset-right));
+  }
+}
+
+.photoReview {
+  display: block;
+  width: 100%;
+  max-height: 55dvh;
+  object-fit: contain;
+  margin: 12px auto;
+}
+.perf .measured {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.perf .measured strong {
+  color: #70efd4;
+}
+@media (max-height: 550px) {
+  .perf:not(.running) {
+    align-items: start;
+  }
+}

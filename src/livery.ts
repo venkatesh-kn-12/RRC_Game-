@@ -1,263 +1,139 @@
 import * as T from "three";
-import { teams } from "./state";
-
-// One full-resolution mask shared by the whole grid. RGB selects paint, accent
-// and lettering. A black area exposes the dark composite underneath.
-export function liveryAtlas() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 2048;
-  const c = canvas.getContext("2d")!;
-  const base = "#f00",
-    accent = "#0f0",
-    ink = "#00f",
-    carbon = "#000";
-  function poly(color: string, ...p: number[]) {
-    c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
-    c.closePath();
-    c.fill();
-  }
-  let direction = 1;
-  function mark(
-    text: string,
-    x: number,
-    y: number,
-    size: number,
-    width: number,
-    color = ink,
-  ) {
-    c.save();
-    c.translate(x, y);
-    c.scale(direction, 1);
-    c.transform(1, 0, -0.18, 1, 0, 0);
-    c.fillStyle = color;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.font = "900 " + size + "px Arial, sans-serif";
-    c.scale(width / c.measureText(text).width, 1);
-    c.fillText(text, 0, 1);
-    c.restore();
-  }
-  function emblem(x: number, y: number, s: number, color = ink) {
-    c.save();
-    c.translate(x, y);
-    c.scale(s, s);
-    poly(color, -50, 31, -5, -31, 22, -31, -22, 31);
-    poly(color, -11, 31, 24, -18, 50, 31, 24, 31, 19, 16, 9, 31);
-    c.restore();
-  }
-  c.fillStyle = base;
-  c.fillRect(0, 0, 2048, 2048);
-  for (const sign of [1, -1]) {
-    direction = sign;
-    c.save();
-    if (sign < 0) c.translate(0, 1024);
-    // Sculpted diagonal break under the sidepod wordmark.
-    poly(carbon, 0, 490, 665, 393, 1060, 235, 1740, 183, 1740, 565, 0, 565);
-    poly(accent, 0, 475, 665, 383, 1105, 191, 1330, 165, 681, 404, 0, 490);
-    poly(ink, 110, 495, 671, 416, 1050, 277, 670, 420);
-    poly(accent, 600, 52, 935, 52, 785, 111, 557, 111);
-    for (let j = 0; j < 4; j++) {
-      const u = 292 + j * 22;
-      poly(ink, u, 268, u + 13, 268, u - 9, 294, u - 22, 294);
-    }
-    mark("K I N E V O L T", 442, 281, 28, 158);
-    emblem(284, 352, 0.97);
-    mark("AEROVIQ", 504, 353, 82, 336);
-    mark("N E X A R O   / /   E N E R G Y", 485, 395, 15, 188);
-    mark("VANTIQ", 876, 229, 42, 154);
-    mark("R A C I N G", 865, 253, 16, 106);
-    mark("KINETIQ", 876, 374, 31, 160);
-    c.restore();
-  }
-  direction = 1;
-  // The cockpit shoulders have their own top projection.
-  mark("VANTIQ", 1900, 1140, 62, 225);
-  mark("AEROVIQ", 1900, 1270, 59, 225);
-  for (let i = 0; i < 24; i++) {
-    mark(
-      String(i + 27),
-      128 + 256 * (i % 8),
-      1676 + 140 * Math.floor(i / 8),
-      160,
-      206,
-    );
-  }
-  // Nose. Viewed from in front of the car.
-  c.save();
-  c.translate(664, 798);
-  c.rotate(-Math.PI / 2);
-  for (const s of [-1, 1]) {
-    c.save();
-    c.scale(s, 1);
-    poly(carbon, 189, -663, 213, -663, 213, 680, 59, 680, 102, 354);
-    poly(accent, 177, -663, 190, -663, 112, 354, 48, 680, 85, 354);
-    poly(ink, 156, -663, 160, -663, 73, 354);
-    c.restore();
-  }
-  emblem(0, -536, 1.5);
-  mark("A E R O V I Q", 0, -448, 27, 218);
-  mark("VANTIQ", 0, -127, 55, 198);
-  mark("K I N E V O L T", 0, -50, 22, 175);
-  poly(ink, -67, 18, 67, 18, 65, 22, -68, 22);
-  mark("ORVEX", 0, 84, 49, 145);
-  emblem(0, 287, 1.05);
-  mark("A P E X", 0, 361, 26, 116);
-  c.restore();
-  // Six separately addressable rear wing panels.
-  teams.forEach(([name], i) => {
-    const y = 586 + i * 72;
-    c.fillStyle = carbon;
-    c.fillRect(1352, y, 696, 70);
-    c.fillStyle = accent;
-    c.fillRect(1352, y + 60, 696, 6);
-    emblem(1434, y + 32, 0.62);
-    mark(name.toUpperCase(), 1722, y + 33, 55, 465);
-    for (let j = 0; j < 3; j++) {
-      const x = 1985 + j * 14;
-      poly(accent, x, y + 15, x + 7, y + 15, x - 8, y + 48, x - 15, y + 48);
-    }
-  });
-  // Radial dry compound lettering; no source tyre branding.
-  c.save();
-  c.translate(1895, 250);
-  c.fillStyle = carbon;
-  c.fillRect(-150, -150, 300, 300);
-  for (const radius of [91, 96, 125]) {
-    c.lineWidth = radius === 96 ? 3 : 1;
-    c.strokeStyle = ink;
-    c.beginPath();
-    c.arc(0, 0, radius, 0, 2 * Math.PI);
-    c.stroke();
-  }
-  for (let i = 0; i < 2; i++) {
-    [..."STRAVEX"].forEach((ch, j) => {
-      c.save();
-      c.rotate((j - 3) * 0.208);
-      mark(ch, 0, -111, 26, 18);
-      c.restore();
-    });
-    for (let j = 0; j < 3; j++) {
-      poly(
-        ink,
-        107,
-        -9 + j * 8,
-        120,
-        -14 + j * 8,
-        120,
-        -10 + j * 8,
-        107,
-        -5 + j * 8,
-      );
-    }
-    c.rotate(Math.PI);
-  }
-  c.restore();
-  const atlas = new T.CanvasTexture(canvas);
-  atlas.anisotropy = 8;
-  atlas.flipY = false;
-  return atlas;
-}
 
 export type Finish = {
   paint: T.Color;
   trim: T.Color;
-  team: number;
-  number: number;
   light: number;
   heat: number;
+  exposure: T.Vector4;
+  clearcoat: { value: number };
+  rear: { value: T.Texture | null };
+  rearProjection: { value: T.Matrix3 };
+  reflectRear: { value: number };
 };
 
+// Store the orientation and half-frustum scale of the frame in the rear
+// texture. Between mirror updates the viewing camera can turn independently.
+export function captureRearProjection(out: T.Matrix3, rear: T.PerspectiveCamera) {
+  const p = rear.projectionMatrix.elements;
+  const m = out.setFromMatrix4(rear.matrixWorldInverse).elements;
+  for (let i = 0; i < 9; i += 3) {
+    m[i] *= p[0] * .5;
+    m[i + 1] *= p[5] * .5;
+    m[i + 2] *= -1;
+  }
+}
+
 export function finishMaterial(
-  map: T.Texture,
+  maps: { paint: T.Texture; carbon: T.Texture; rubber: T.Texture },
   finish: Finish,
   range: T.Vector2,
+  player: boolean,
 ) {
-  const m = new T.MeshStandardMaterial({ map, side: T.DoubleSide });
-  // Preserve standard environment lighting, depth and fog. The same program
-  // shades all tiers, including during the screen-door blend.
+  const m = new T.MeshStandardMaterial({ map: maps.paint, side: T.DoubleSide });
+  m.userData.carMaps = [maps.carbon, maps.rubber];
+  // Only opponents crossfade. A discard in the player's fragment program
+  // can prevent early depth rejection even when coverage is always 100%.
+  m.customProgramCacheKey = () => (player ? "rb22-player" : "rb22-opponent");
   m.onBeforeCompile = (shader) => {
+    if (!player) shader.defines = { ...shader.defines, OPPONENT_LOD: 1 };
+    shader.uniforms.carbonMap = { value: maps.carbon };
+    shader.uniforms.rubberMap = { value: maps.rubber };
+    shader.uniforms.wheelExposure = { value: finish.exposure };
     shader.uniforms.coat = { value: finish.paint };
     shader.uniforms.stripe = { value: finish.trim };
     shader.uniforms.coverage = { value: range };
     shader.uniforms.carState = { value: finish };
+    if (player) {
+      shader.uniforms.finishCoat = finish.clearcoat;
+      shader.uniforms.liveRear = finish.rear;
+      shader.uniforms.rearProjection = finish.rearProjection;
+      shader.uniforms.liveAmount = finish.reflectRear;
+    }
     shader.vertexShader =
-      "attribute float surface; flat varying int section; varying vec3 local;\n" +
+      `attribute vec2 surface;
+       uniform vec4 wheelExposure;
+       flat varying int section;
+       flat varying float exposureArc;
+       varying vec3 local;
+      ` +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
      #include <begin_vertex>
-     section=int(surface+0.5); local=position;`,
+     section=int(surface.x+0.5); local=position;
+     exposureArc=wheelExposure[int(surface.y+0.5)];`,
       );
+    // Keep the rim and tyre silhouette, but soften fast-moving highlights
+    // around the axle. Stationary hubs and brake hardware are unaffected.
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <beginnormal_vertex>",
+      `#include <beginnormal_vertex>
+       if(surface.x>=4. && surface.x<=6.){
+         vec2 radial=normalize(position.xy);
+         vec2 rimNormal=dot(objectNormal.xy,radial)*radial;
+         objectNormal.xy=mix(objectNormal.xy,rimNormal,.85*wheelExposure[int(surface.y+.5)]);
+       }`,
+    );
     shader.fragmentShader =
       `
+     #ifndef OPPONENT_LOD
+     uniform float finishCoat, liveAmount;
+     uniform sampler2D liveRear;
+     uniform mat3 rearProjection;
+     #endif
      uniform vec3 coat, stripe;
+     flat varying float exposureArc;
      uniform vec2 coverage;
-     struct CarState { float team; float number; float light; float heat; };
+     struct CarState { float light; float heat; };
      uniform CarState carState;
      flat varying int section;
      varying vec3 local;
-     vec3 maskAt(sampler2D atlas,vec2 pixel){
-       vec3 v=texture2D(atlas,pixel/2048.).rgb;
-       return v.r*coat+v.g*stripe+v.b*mix(vec3(1.),vec3(.007),smoothstep(.43,.65,dot(coat,vec3(.24,.67,.09))))+vec3(.006);
-     }
-   ` + shader.fragmentShader;
+     uniform sampler2D carbonMap, rubberMap;
+    ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <map_fragment>",
         `
-     float threshold=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-     if(threshold<coverage.x||threshold>=coverage.y) discard;
-     float x=local.x, y=local.y, z=local.z;
-     float weave=sin((x+y+z)*1550.)*sin((x-y-z)*1550.);
-     float fibre=weave*(1.-smoothstep(.0008,.002, length(fwidth(local))));
-     vec3 tint=vec3(.014,.016,.021)+.005*fibre;
+     #ifdef OPPONENT_LOD
+       float threshold=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+       if(threshold<coverage.x||threshold>=coverage.y) discard;
+     #endif
+     float z=local.z;
+     vec3 tint=vec3(.014,.016,.021);
      float gloss=.42,metal=.39;
      vec3 glow=vec3(0.);
-     if(x < -2.16 && x > -2.40 && y>.845 && y<.98 && abs(z)<.536){
-       vec2 uv=vec2(1700.+z*616.,586.+72.*carState.team+clamp((.972-y)*538.,1.,68.));
-       vec3 v=texture2D(map,uv/2048.).rgb;
-       tint=vec3(.006)+stripe*v.g+vec3(v.b);
-       gloss=.25;
+     if(section==0){
+       tint+=texture2D(carbonMap,vMapUv).rgb*.66;
      }else if(section==1){
-       gloss=.235; metal=.36;
-       vec2 plate=vec2(128.+256.*mod(carState.number,8.),1676.+140.*floor(carState.number/8.));
-       if(x>1.04 && abs(z)<.24){
-         vec2 nose=vec2(4.+(x-1.04)*888.,798.+z*888.);
-         vec2 offset=vec2(798.-nose.y,(nose.x-383.)*.8);
-         tint=maskAt(map,abs(offset.x)<125.&&abs(offset.y)<68.?plate+offset:nose);
-       }else if(x<.9){
-         float u=(.9-x)*500.;
-         float v=clamp(585.-y*500.,4.,559.);
-         vec2 offset=vec2((711.-u)*sign(z),v-170.)*1.4;
-         tint=maskAt(map,abs(offset.x)<126.&&abs(offset.y)<68.?plate+offset:vec2(u,v+(z>0.?1024.:0.)));
-         if(y<.27)tint=vec3(.013);
-       }else tint=coat;
-       vec2 shoulder=vec2((.709-x)*sign(z),.306-abs(z))*1370.;
-       if(y>.644 && abs(shoulder.x)<136. && abs(shoulder.y)<52.){
-         tint=maskAt(map,vec2(1900.,z>0.?1140.:1270.)+shoulder);
-       }
-       if(x>1.88&&abs(z)>.28)tint=abs(z)>.57?coat:stripe;
+       // Recolour Blender's lacquer while retaining its inlay and pinstripe.
+       vec3 dye=texture2D(map,vMapUv).rgb;
+       float painted=smoothstep(.025,.42,dye.r);
+       float pearl=smoothstep(.22,.60,dye.g);
+       float gold=smoothstep(.02,.10,dye.g)*(1.-pearl);
+       vec3 base=mix(coat,vec3(.94,.36,.046),gold);
+       tint=mix(tint,mix(base,vec3(.86,.87,.83),pearl),painted);
+       gloss=.215;metal=.28;
      }else if(section==2){
        tint=coat;gloss=.23;
      }else if(section==3){
-       tint=y<.827 ? coat : vec3(.007+.003*fibre);
-       gloss=.29;
+       tint=vec3(.012,.014,.018);gloss=.31;
      }else if(section==4||section==5){
-       vec2 p=local.xy;
-       vec2 st=vec2(1895.,250.)+vec2(p.x*sign(z),-p.y)*396.;
-       float label=texture2D(map,st/2048.).b;
-       tint=vec3(.016,.017,.02)+.004*sin(z*510.);
-       if(section==4)tint+=label*vec3(.96,.65,.08);
-       gloss=.72;metal=.02;
-     }else if(section==6){tint=vec3(.055,.06,.07);metal=.85;gloss=.26;}
+       tint=vec3(.017,.018,.022)+.002*sin(z*510.);
+       // Sampling the radial rings in axle space prevents aliasing at speed.
+       if(section==4){
+         vec2 radial=vec2(.5+length(local.xy)/.72,.5);
+         tint+=texture2D(rubberMap,radial).rgb;
+       }
+       gloss=.71;metal=.02;
+     }else if(section==6){
+       tint=vec3(.055,.06,.07);metal=.85;gloss=.26+.38*exposureArc;
+     }
      else if(section==7){tint=vec3(.2,.001,.001);glow=vec3(1.,.025,.001)*carState.light;}
      else if(section==8){glow=vec3(1.,.18,.01)*carState.heat;}
      else if(section==9){tint=stripe;gloss=.28;}
      else if(section==10){tint=vec3(.084,.09,.10);metal=.8;gloss=.32;}
-     else if(section==11){tint=vec3(.031,.033,.04)+.01*fibre;}
+     else if(section==11){tint=vec3(.031,.033,.04);}
      else if(section==12){tint=vec3(.009);metal=.1;gloss=.67;}
      else if(section==13){tint=vec3(.012,.032,.06);metal=.86;gloss=.12;}
      diffuseColor.rgb=tint;
@@ -271,6 +147,44 @@ export function finishMaterial(
       .replace(
         "#include <metalnessmap_fragment>",
         "float metalnessFactor=metal;",
+      );
+    if (player)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      // World-stable speckles in chassis space. Suppress subpixel detail
+      // and keep the mirror feed to a narrow region of the specular lobe.
+      float footprint=length(fwidth(local));
+      if(finishCoat>.5 && (section==1 || section==2)){
+        vec3 eye=normalize(vViewPosition);
+        vec3 ray=reflect(-eye,normal);
+        #if NUM_DIR_LIGHTS > 0
+          vec3 lightDir=directionalLights[0].direction;
+          vec3 coatLight=directionalLights[0].color/2.35;
+        #else
+          vec3 lightDir=mat3(viewMatrix)*normalize(vec3(130.,150.,-65.));
+          vec3 coatLight=vec3(1.,.95,.88);
+        #endif
+        float coatF=.04+.96*pow(1.-clamp(dot(normal,eye),0.,1.),5.);
+        vec3 cell=fract(floor(local*270.)*.1031);
+        cell+=dot(cell,cell.yzx+33.33);
+        float sparkle=smoothstep(.85,1.,fract((cell.x+cell.y)*cell.z))*(1.-smoothstep(.0006,.004,footprint));
+        float spec=clamp(dot(ray,lightDir),0.,1.);
+        outgoingLight+=coatLight*(coatF*pow(spec,180.)*3.+.09*sparkle*pow(spec,5.));
+        if(liveAmount>.5){
+          // Transpose the orthonormal view rotation to get the world ray.
+          vec3 rearRay=rearProjection*(ray*mat3(viewMatrix));
+          if(rearRay.z>.05){
+            vec2 offset=rearRay.xy/rearRay.z;
+            float edge=max(abs(offset.x),abs(offset.y));
+            if(edge<.5){
+              float fade=1.-smoothstep(.31,.5,edge);
+              outgoingLight=mix(outgoingLight,texture2D(liveRear,.5+offset).rgb,fade*coatF*.48);
+            }
+          }
+        }
+      }
+      #include <opaque_fragment>`,
       );
   };
   return m;

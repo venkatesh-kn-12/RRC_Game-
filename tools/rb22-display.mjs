@@ -3,19 +3,18 @@
 import * as T from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { vehicle, paint, mesh } from "../src/model.ts";
-import { liveryAtlas } from "../src/livery.ts";
+import { raceNumbers } from "../src/raceMarks.ts";
 import { loadCars } from "../src/rb22.ts";
 import { Circuit, tracks } from "../sim/tracks.ts";
 import { grid } from "../sim/physics.ts";
 
 export async function display(count) {
-  const levels = await loadCars(),
-    map = liveryAtlas(),
-    scene = new T.Scene();
+  const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({
     antialias: true,
     powerPreference: "high-performance",
   });
+  const levels = await loadCars(renderer);
   renderer.setSize(innerWidth, innerHeight);
   document.body.replaceChildren(renderer.domElement);
   renderer.domElement.style.cssText = "position:fixed;inset:0;z-index:9999";
@@ -42,8 +41,9 @@ export async function display(count) {
   floor.rotation.x = -Math.PI / 2;
   const track = new Circuit(tracks[18]);
   const drawn = new Set();
+  const numbers = raceNumbers(count, 0);
   const cars = Array.from({ length: count }, (_, i) => {
-    const car = vehicle(levels, map, i, i === 0),
+    const car = vehicle(levels, i, i === 0, numbers[i]),
       state = grid(track, i);
     state.x = count === 1 ? 0 : (1.5 - (i % 4)) * 5.86;
     state.z = count === 1 ? 0 : (Math.floor(i / 4) - 2) * 3.16;

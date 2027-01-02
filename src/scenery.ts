@@ -1,17 +1,20 @@
 import * as T from "three";
 import { Circuit, barrierOffset, mod } from "../sim/tracks";
 import { box, flat, paint, mesh, texture, batch } from "./model";
+import { circuitTheme } from "./circuitKit";
+import { addBuildings, mappedBuildings } from "./venueBuildings";
 
 export function setting(t: Circuit) {
   const name = t.data.venue?.name || "";
-  const desert = [
+  const theme = circuitTheme(t);
+  const desert = theme === "desert" || [
     "Abu Dhabi",
     "Lusail",
     "Sakhir",
     "Jeddah",
     "Las Vegas",
   ].includes(name);
-  const city = [
+  const city = theme === "city" || [
     "Las Vegas",
     "Jeddah",
     "Singapore",
@@ -37,7 +40,7 @@ export function setting(t: Circuit) {
     alpine:
       !skyline &&
       !desert &&
-      (!name ||
+      ((!name && theme === "forest") ||
         [
           "Spa",
           "Spielberg",
@@ -57,11 +60,13 @@ export function scenery(
   t: Circuit,
   night: boolean,
   rng: () => number,
+  brakingTurn?: number,
 ) {
   const { city, skyline, desert } = setting(t);
   const w = t.data.width / 2;
   const concrete = paint("#9c9ca2");
-  if (skyline) {
+  const mapped = mappedBuildings(t);
+  if (skyline || mapped.length) {
     const coast = t.data.name === "Monaco";
     const facade = Array.from({ length: 3 }, (_, k) => {
       const map = texture(256, 512, (c) => {
@@ -86,6 +91,7 @@ export function scenery(
           c.fillRect(0, y + 29, 256, 2);
         }
       });
+      map.wrapS = map.wrapT = T.RepeatWrapping;
       return new T.MeshStandardMaterial({
         map,
         roughness: 0.52,
@@ -96,8 +102,9 @@ export function scenery(
       });
     });
     const neon = [flat("#3cf2f4"), flat("#fc9b44"), flat("#ff3674")];
-    const used: { x: number; z: number; r: number }[] = [];
-    for (let i = 0; i < (city ? 790 : 300); i++) {
+    addBuildings(set, mapped, facade, concrete);
+    const used: { x: number; z: number; r: number }[] = [...mapped];
+    for (let i = 0; skyline && i < (city ? 790 : 300); i++) {
       const s = rng() * t.length,
         side = rng() > 0.5 ? 1 : -1;
       if (coast && s > 1550 && s < 2900 && side < 0) continue;
@@ -106,6 +113,7 @@ export function scenery(
       const p = t.at(s, side * distance);
       if (
         (Math.abs(p.x) < 130 && Math.abs(p.z) < 45) ||
+        (mapped.length > 0 && Math.hypot(p.x, p.z) < 300) ||
         t.path.some(
           (a) => (a.x - p.x) ** 2 + (a.z - p.z) ** 2 < (w + 6 + r) ** 2,
         ) ||
@@ -208,6 +216,9 @@ export function scenery(
   for (let i = 0; i < t.path.length; i++) {
     const k = t.get(i).k;
     if (Math.abs(k) < 0.013 || Math.abs(t.get(i - 1).k) >= 0.013) continue;
+    // The trackside kit supplies the entire first-corner approach.
+    if (brakingTurn !== undefined && Math.abs(i * t.spacing - brakingTurn) < 80)
+      continue;
     const offset = -Math.sign(k) * (w + barrierOffset(t.data) - 0.95);
     for (let j = 0; j < 3; j++) {
       const s = i * t.spacing - 50 * (j + 1);

@@ -1,4 +1,6 @@
+import { choices, customDefaults } from "./graphics";
 import { defaults, type Setup } from "../sim/physics";
+import { botCount, raceCapacity } from "../shared/grid";
 import { tracks, realStart, validate, type Layout } from "../sim/tracks";
 export const teams = [
   ["Veloce Ember", "#f11e19", "#ffffff"],
@@ -38,11 +40,16 @@ const initial = {
   color: "",
   track: realStart,
   laps: 3,
-  bots: 7,
+  bots: raceCapacity - 1,
+  jolt: false,
   difficulty: "Normal",
   weather: "Clear",
-  quality: "Medium",
-  auto: true,
+  quality: "Auto",
+  ...customDefaults,
+  frameTarget: "Display",
+  meter: true,
+  motionBlur: false,
+  graphicsVersion: 1,
   volume: 42,
   music: 38,
   effects: 75,
@@ -61,6 +68,10 @@ const initial = {
   intro: true,
   line: true,
   height: 42,
+  chaseDistance: 6.8,
+  chaseHeight: 2.4,
+  chaseFov: 50,
+  chaseShake: 35,
   eye: 0,
   fov: 100,
   stable: false,
@@ -82,7 +93,14 @@ export type Settings = typeof initial;
 export let config = structuredClone(initial);
 export const builtins = tracks.length;
 try {
-  Object.assign(config, JSON.parse(localStorage.apexSettings || "{}"));
+  const saved = JSON.parse(localStorage.apexSettings || "{}");
+  Object.assign(config, saved);
+  if (
+    !choices.includes(config.quality) ||
+    (!saved.graphicsVersion && saved.auto === true)
+  )
+    config.quality = "Auto";
+  delete (config as { auto?: boolean }).auto;
   // Settings saved by an older version may lack newer setup options.
   config.setup = { ...structuredClone(initial.setup), ...config.setup };
   for (const data of JSON.parse(localStorage.apexTracks || "[]"))
@@ -98,6 +116,7 @@ try {
   config = structuredClone(initial);
 }
 if (!tracks[config.track]) config.track = realStart;
+config.bots = botCount(config.bots);
 export const save = () => {
   try {
     localStorage.apexSettings = JSON.stringify(config);

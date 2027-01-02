@@ -12,12 +12,19 @@ export function textureBudget(...scenes: T.Scene[]) {
         : [obj.material]) {
         for (const property of Object.values(m))
           if (property instanceof T.Texture) textures.add(property);
+        if (m.userData.carMaps)
+          for (const t of m.userData.carMaps) textures.add(t);
         if (m.uniforms?.panorama) textures.add(m.uniforms.panorama.value);
+        if (m.uniforms?.clouds) textures.add(m.uniforms.clouds.value);
       }
     });
   }
   let bytes = 0;
   for (const t of textures) {
+    if (t instanceof T.CompressedTexture && t.mipmaps?.length) {
+      for (const level of t.mipmaps) bytes += level.data.byteLength;
+      continue;
+    }
     const pixels = (t.image?.width || 0) * (t.image?.height || 0);
     bytes +=
       pixels *

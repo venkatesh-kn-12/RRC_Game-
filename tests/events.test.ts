@@ -1,7 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import shots from "../src/opening.json";
-import { CrowdEvents, frameIntervals } from "../src/events";
+import {
+  CrowdEvents,
+  frameIntervals,
+  podiumEffects,
+  podiumPlaces,
+} from "../src/events";
+
+test("the podium preserves order and doesn't add drivers to small fields", () => {
+  const order = Object.freeze(["blue", "red", "gold", "silver"]);
+  const places = podiumPlaces(order);
+  assert.deepEqual(
+    places.map((p) => p.color),
+    ["blue", "red", "gold"],
+  );
+  assert.equal(places[0].x, 0);
+  assert.ok(
+    places[0].height > places[1].height && places[1].height > places[2].height,
+  );
+  assert.equal(podiumPlaces(["red"]).length, 1);
+  assert.equal(podiumPlaces([]).length, 0);
+});
+
+test("podium has no spray and respects motion, flash and phone limits", () => {
+  const gfx = { particles: true, tier: "High", phone: false };
+  const normal = { lowMotion: false, flashes: true };
+  const off = { confetti: 0, sparks: 0 };
+  assert.deepEqual(podiumEffects(gfx, { ...normal, lowMotion: true }), off);
+  assert.deepEqual(podiumEffects({ ...gfx, particles: false }, normal), off);
+  assert.equal(podiumEffects(gfx, { ...normal, flashes: false }).sparks, 0);
+  const phone = podiumEffects({ ...gfx, phone: true }, normal);
+  const desktop = podiumEffects(gfx, normal);
+  assert.equal("spray" in desktop, false);
+  assert.ok(
+    phone.confetti < desktop.confetti &&
+      phone.sparks < desktop.sparks,
+  );
+});
 test("Opening timeline has continuous shots and a live countdown", () => {
   assert.ok(shots.length >= 8);
   for (const [i, s] of shots.entries()) {

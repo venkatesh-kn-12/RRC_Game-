@@ -304,7 +304,7 @@ const header = Buffer.from(JSON.stringify({ version: 1, sections }));
 const size = Buffer.alloc(4);
 size.writeUInt32LE(header.length);
 writeFileSync(
-  "public/models/rb22.bin",
+  "art_source/rb22.bin",
   gzipSync(
     Buffer.concat([size, header, Buffer.alloc(-header.length & 3), ...buffers]),
     { level: 9 },

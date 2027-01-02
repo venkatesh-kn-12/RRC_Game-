@@ -14,7 +14,13 @@ export default defineConfig({
       // The inference worker is lazy. Discovering it mid-test reloads Vite's client.
       "onnxruntime-web/wasm",
       "three",
+      "jolt-physics",
+      "three/examples/jsm/loaders/GLTFLoader.js",
+      "three/examples/jsm/loaders/KTX2Loader.js",
+      "three/examples/jsm/libs/meshopt_decoder.module.js",
       "three/examples/jsm/environments/RoomEnvironment.js",
+      "three/examples/jsm/loaders/HDRLoader.js",
+      "three/examples/jsm/postprocessing/Pass.js",
       "three/examples/jsm/utils/BufferGeometryUtils.js",
     ],
   },

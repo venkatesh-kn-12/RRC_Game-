@@ -2,7 +2,8 @@
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const out = "artifacts/rb22";
+const jolt = process.argv.includes("--jolt");
+const out = jolt ? "artifacts/rb22-jolt" : "artifacts/rb22";
 mkdirSync(out, { recursive: true });
 const url = (process.env.APEX_URL || "http://127.0.0.1:5173") + "/?measure";
 const browser = await chromium.launch({
@@ -29,23 +30,27 @@ try {
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
-    await page.addInitScript((count) => {
-      localStorage.apexSettings = JSON.stringify({
-        track: 18,
-        bots: count - 1,
-        laps: 3,
-        intro: false,
-        ceremony: false,
-        camera: 0,
-        auto: false,
-        lowMotion: false,
-        quality: "High",
-        weather: "Clear",
-        mute: true,
-        volume: 0,
-      });
-    }, count);
-    await page.goto(url, { waitUntil: "networkidle" });
+    await page.addInitScript(
+      ({ count, jolt }) => {
+        localStorage.apexSettings = JSON.stringify({
+          track: 18,
+          jolt,
+          bots: count - 1,
+          laps: 3,
+          intro: false,
+          ceremony: false,
+          camera: 0,
+          auto: false,
+          lowMotion: false,
+          quality: "High",
+          weather: "Clear",
+          mute: true,
+          volume: 0,
+        });
+      },
+      { count, jolt },
+    );
+    await page.goto(url + "&cars=" + count, { waitUntil: "networkidle" });
     const click = (id) =>
       page
         .locator('[data-go="' + id + '"]:visible')
@@ -78,6 +83,15 @@ try {
     assert.ok(frames.length > 5 && frames.every((f) => f.scale === 1));
     const result = {
       count,
+      jolt,
+      downloadedBytes: await page.evaluate(() =>
+        [
+          ...performance.getEntriesByType("navigation"),
+          ...performance.getEntriesByType("resource"),
+        ]
+          .filter((entry) => entry.name.startsWith(location.origin))
+          .reduce((total, entry) => total + entry.encodedBodySize, 0),
+      ),
       gpu,
       quality,
       viewport,

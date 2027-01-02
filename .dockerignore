@@ -1,7 +1,9 @@
 node_modules
+art_source
 dist
 artifacts
 .git
+.agents
 .github
 *.local
 .env*

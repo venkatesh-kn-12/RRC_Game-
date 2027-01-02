@@ -33,6 +33,14 @@ try {
     await page.goto(new URL("/?measure", url).href, {
       waitUntil: "networkidle",
     });
+    // The Medium preset now scales to 74%. Exercise its assets at the
+    // full original drawing-buffer resolution, regardless of the Auto probe.
+    await click("settings");
+    await page.selectOption("dialog [data-key=quality]", "Custom");
+    await page.selectOption("dialog [data-key=textures]", "Medium");
+    for (const key of ["shadows", "reflections", "haze"])
+      await page.uncheck(`dialog [data-key=${key}]`);
+    await click("close");
     await click("Circuits");
     await click("track" + i);
     await click("setup");
@@ -50,8 +58,8 @@ try {
     );
     const stats = await page.locator(".debug").innerText();
     console.log(name, weather, stats);
-    // Auto quality can shrink the crowd before the HUD reports a number.
-    // Check the full Medium grid too, independent of the runner's speed.
+    // Check both the full grid and the first acceleration.
+    assert.match(await page.locator("#stage canvas").getAttribute("data-graphics") ?? "", /Custom.*Medium/);
     const grid = await page.evaluate(() => {
       const { apexCapture } = window as unknown as {
         apexCapture: { samples: { grid: Sample[] } };

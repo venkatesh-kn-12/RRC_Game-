@@ -1,11 +1,14 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Car } from "../sim/physics";
 import { teams } from "./state";
 import settings from "../sim/car.json";
-import { lodMix, type loadCars } from "./rb22";
+import { axles, cockpitDepth, lodMix, type loadCars, shellCount } from "./rb22";
+import { wheelExposure } from "./rolling";
 import { finishMaterial } from "./livery";
 import { cockpit } from "./cockpit";
+import { raceMarks } from "./raceMarks";
+import { carCasterLayer, castsCarShadow, contactShadow, wheelCentre } from "./carShadow";
 export const V = T.Vector3;
 type Material = T.Material;
 export const paint = (color: string, metalness = 0.25, roughness = 0.42) =>
@@ -107,43 +110,63 @@ export function batch(g: T.Object3D) {
   for (const o of [...g.children]) {
     if (!(o instanceof T.Mesh) || o instanceof T.InstancedMesh) continue;
     o.updateMatrix();
-    const geo = o.geometry.index
-      ? o.geometry.toNonIndexed()
-      : o.geometry.clone();
+    const geo = o.geometry.clone();
     geo.applyMatrix4(o.matrix);
     if (!groups.has(o.material)) groups.set(o.material, []);
     groups.get(o.material)!.push(geo);
     g.remove(o);
   }
   for (const [m, geos] of groups) {
-    const result = mergeGeometries(geos, false);
+    // Most structures and track strips already share vertices. Only
+    // flatten a mixed group, since Three requires matching index modes.
+    const mixed = geos.some((g) => !!g.index !== !!geos[0].index);
+    const result = mergeGeometries(
+      mixed ? geos.map((g) => (g.index ? g.toNonIndexed() : g)) : geos,
+      false,
+    );
     if (result) mesh(g, result, m);
   }
 }
-export function shadow(g: T.Group, l: number, w: number) {
-  const map = texture(128, 128, (c) => {
-    const grad = c.createRadialGradient(64, 64, 16, 64, 64, 64);
-    grad.addColorStop(0, "#000e");
-    grad.addColorStop(0.65, "#0009");
-    grad.addColorStop(1, "#0000");
-    c.fillStyle = grad;
-    c.fillRect(0, 0, 128, 128);
-  });
-  const o = mesh(
-    g,
-    new T.PlaneGeometry(l, w),
-    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-    0,
-    0.022,
+// Nearby opponents share the same contact texture. Keep an individual
+// draw only during the distant fade where their opacity differs.
+export function opponentShadows(
+  scene: T.Scene,
+  cars: ReturnType<typeof vehicle>[],
+) {
+  if (cars.length < 2) return;
+  const source = cars[0].shade;
+  const batch = new T.InstancedMesh(
+    source.geometry,
+    source.material.clone(),
+    cars.length,
   );
-  o.rotation.x = -Math.PI / 2;
-  return o;
+  batch.frustumCulled = false;
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  batch.name = "Grid contact shadows";
+  scene.add(batch);
+  const matrix = new T.Matrix4();
+  source.updateMatrix();
+  return () => {
+    batch.count = 0;
+    for (const { g, shade } of cars) {
+      const opacity = shade.material.opacity;
+      shade.visible = opacity > 0 && opacity < 1;
+      if (!g.visible || opacity < 1) continue;
+      g.updateMatrix();
+      batch.setMatrixAt(
+        batch.count++,
+        matrix.multiplyMatrices(g.matrix, source.matrix),
+      );
+    }
+    batch.visible = batch.count > 0;
+    batch.instanceMatrix.needsUpdate = true;
+  };
 }
 export function vehicle(
   levels: Awaited<ReturnType<typeof loadCars>>,
-  atlas: T.Texture,
   index: number,
   detail = true,
+  number = 12,
 ) {
   const g = new T.Group(),
     body = new T.Group(),
@@ -160,10 +183,13 @@ export function vehicle(
   const finish = {
     paint: paintwork.color,
     trim: trim.color,
-    team: index % teams.length,
-    number: detail ? 0 : index % 24,
     light: 0.32,
     heat: 0,
+    exposure: new T.Vector4(0, 0, 0, 0),
+    clearcoat: { value: 0 },
+    rear: { value: null as T.Texture | null },
+    rearProjection: { value: new T.Matrix3() },
+    reflectRear: { value: 0 },
   };
   const mirror = new T.MeshBasicMaterial({
     color: 0xa6bed0,
@@ -172,46 +198,73 @@ export function vehicle(
   const wheels = Array.from({ length: 4 }, (_, i) => {
     const pivot = new T.Group(),
       rotor = new T.Group();
-    pivot.position.set(
-      (i < 2 ? 1 - settings.front : -settings.front) * settings.wheelbase,
-      0.354,
-      ((i % 2 ? 1 : -1) * settings.track) / 2,
-    );
+    pivot.position.copy(wheelCentre(i));
     g.add(pivot);
     pivot.add(rotor);
+    const axle = axles[i];
+    rotor.position.set(axle.x, axle.y, 0);
+    // XYZ Euler composition applies the local Z spin before the fixed tilt.
+    rotor.rotation.x = axle.camber;
     return { pivot, rotor };
   });
-  const tiers = (detail ? [levels[0]] : levels.slice(1)).map((level, i) => {
-    const span = new T.Vector2(0, i ? 0 : 1);
-    const m = finishMaterial(atlas, finish, span);
-    const objects: T.Mesh[] = [];
-    for (const [part, geometry] of Object.entries(level)) {
-      const wheel = wheels[Number(part.at(-1))];
-      const parent = part.startsWith("rotor")
-        ? wheel.rotor
-        : part.startsWith("hub")
-          ? wheel.pivot
-          : part === "steer"
-            ? steering
-            : part === "wing"
-              ? wing
-              : body;
-      const item = mesh(parent, geometry, part === "mirror" ? mirror : m);
-      item.name = part;
-      item.visible = !i && part !== "empty";
-      objects.push(item);
-    }
-    return { span, objects };
-  });
-  const shade = shadow(g, 6.35, 3.06);
-  if (detail) {
-    for (const { pivot } of wheels) {
-      const contact = shadow(g, 0.94, 0.56);
-      contact.position.x = pivot.position.x;
-      contact.position.z = pivot.position.z;
-    }
+  const tiers = (detail ? [levels.tiers[0]] : levels.tiers.slice(1)).map(
+    (level, i) => {
+      const span = new T.Vector2(0, i ? 0 : 1);
+      const m = finishMaterial(levels, finish, span, detail);
+      const objects: T.Mesh[] = [];
+      for (const [part, geometry] of Object.entries(level)) {
+        const wheel = wheels[Number(part.at(-1))];
+        const parent = part.startsWith("rotor")
+          ? wheel.rotor
+          : part.startsWith("hub")
+            ? wheel.pivot
+            : part === "steer"
+              ? steering
+              : part === "wing"
+                ? wing
+                : body;
+        const item = mesh(parent, geometry, part === "mirror" ? mirror : m);
+        item.name = part;
+        if (castsCarShadow(part)) item.layers.enable(carCasterLayer);
+        if (detail && part === "shell") {
+          const eye = new T.Matrix4();
+          item.onBeforeRender = (_r, _s, camera) => {
+            eye.multiplyMatrices(camera.matrixWorldInverse, item.matrixWorld);
+            geometry.setDrawRange(0, shellCount(geometry, eye));
+          };
+          item.onAfterRender = () => geometry.setDrawRange(0, Infinity);
+        }
+        item.visible = !i && part !== "empty";
+        objects.push(item);
+      }
+      return { span, objects };
+    },
+  );
+  const shade = contactShadow(levels.contact);
+  g.add(shade);
+  const stickers = raceMarks(levels.parts.marks, number);
+  body.add(stickers);
+  const cabin = detail ? cockpit(steering, levels.parts) : null;
+  const depth = detail
+    ? mesh(
+        body,
+        cockpitDepth(levels.tiers[0].shell),
+        new T.MeshBasicMaterial({
+          side: T.DoubleSide,
+          colorWrite: false,
+        }),
+      )
+    : null;
+  if (depth) {
+    depth.visible = false;
+    depth.renderOrder = -1;
+    depth.name = "Cockpit depth";
+    // Write the near car before the track, including the groups nested
+    // under the steering wheel. Transparent decals keep their normal pass.
+    g.traverse((o) => {
+      if (o instanceof T.Group) o.renderOrder = -1;
+    });
   }
-  const cabin = detail ? cockpit(steering, trim) : null;
   const empty = body.getObjectByName("empty"),
     belt = body.getObjectByName("belt");
   if (detail) {
@@ -236,21 +289,38 @@ export function vehicle(
     if (empty) empty.visible = true;
     if (belt) belt.visible = false;
   }
-  function chooseDetail(eye: T.Vector3) {
+  function chooseDetail(eye: T.Vector3, mirror = false) {
     if (detail || !g.visible) return;
-    const coverage = lodMix(eye.distanceTo(g.position));
+    const distance = mirror
+      ? Math.max(70, eye.distanceTo(g.position))
+      : eye.distanceTo(g.position);
+    // Opponent LOD follows projected size on the smaller laptop buffers.
+    const coverage = mirror
+      ? lodMix(distance)
+      : lodMix(
+          distance *
+            (levels.graphics.tier === "Low"
+              ? 1.75
+              : levels.graphics.tier === "Medium"
+                ? 1.35
+                : 1),
+        );
+    stickers.visible = distance < 32;
+    stickers.material.opacity = 1 - T.MathUtils.smoothstep(distance, 18, 32);
     let start = 0;
     for (let i = 0; i < tiers.length; i++) {
       const { span, objects } = tiers[i];
-      const end = coverage[i];
+      const end = coverage[i + coverage.length - tiers.length];
       span.set(start, end);
       for (const o of objects) o.visible = end > start;
       start = end;
     }
     shade.material.opacity = start;
   }
-  let startingFuel = 0;
-  function pose(c: Car, driver = false) {
+  let startingFuel = 0,
+    exposureTime = 1 / 60;
+  function pose(c: Car, driver = false, dt = 0, lag = 0, estimateSpin = false) {
+    if (depth) depth.visible = driver;
     startingFuel = Math.max(startingFuel, c.fuel);
     g.position.set(c.x, 0, c.z);
     g.rotation.y = -c.yaw;
@@ -263,15 +333,24 @@ export function vehicle(
     if (cabin) cabin.gloves.visible = true;
     if (empty) empty.visible = false;
     if (belt) belt.visible = true;
-    wing.visible = c.damage < 0.9;
     finish.light = c.brake > 0.1 ? 3 : 0.32;
     finish.heat = Math.max(0, (c.wheels[0].disc - 280) / 350);
+    const settle = dt > 0 ? 1 - Math.exp(-dt * 36) : 1;
+    exposureTime +=
+      (Math.min(dt, 1 / 24) - exposureTime) * (1 - Math.exp(-dt * 5));
     for (let i = 0; i < 4; i++) {
       const w = c.wheels[i],
         { pivot, rotor } = wheels[i];
-      rotor.rotation.z = -w.spin;
+      // Ghosts, replays and remote snapshots only carry chassis velocity.
+      // The local car always retains each tyre's own signed rotation.
+      const omega = estimateSpin ? c.u / 0.35 : w.omega;
+      finish.exposure.setComponent(i, wheelExposure(omega, exposureTime));
+      rotor.rotation.z = estimateSpin
+        ? (rotor.rotation.z - omega * dt) % (Math.PI * 2)
+        : -w.spin + omega * lag;
       pivot.rotation.y = i < 2 ? -c.steer : 0;
-      pivot.position.y = 0.354 + Math.max(0, w.travel + body.position.y) * 0.36;
+      const height = 0.354 + Math.max(0, w.travel + body.position.y) * 0.36;
+      pivot.position.y += (height - pivot.position.y) * settle;
     }
     if (cabin && driver) cabin.draw(c, startingFuel);
   }
@@ -284,6 +363,7 @@ export function vehicle(
     finish,
     pose,
     mirror,
+    shade,
     chooseDetail,
     unoccupied,
   };

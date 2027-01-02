@@ -5,6 +5,7 @@ import { runs } from "./records";
 import type { Model } from "../sim/policy";
 let selectedModel: Model | undefined;
 import { config, builtins, esc, teams, save } from "./state";
+import { botCount, raceCapacity } from "../shared/grid";
 import { mapData, filters, attribution, inGroup } from "./maps";
 import { tracks } from "../sim/tracks";
 import { popup, modal, go, notice, btn } from "./main";
@@ -20,6 +21,8 @@ let socket: WebSocket | undefined,
   retries = 0;
 export const net = {
   id: 0,
+  bots: 0,
+  jolt: false,
   model: undefined as Model | undefined,
   start: 0,
   names: [] as string[],
@@ -53,6 +56,8 @@ function leave() {
   playing = loaded = false;
   retries = 0;
   net.start = 0;
+  net.bots = 0;
+  net.jolt = false;
   net.cars = [];
   net.model = undefined;
   selectedModel = undefined;
@@ -71,6 +76,7 @@ const skill = [0.76, 0.91, 1.04];
 const levels = ["Easy", "Normal", "Hard"];
 const weather = ["Clear", "Sunset", "Night", "Rain"];
 type Rules = {
+  jolt: boolean;
   track: number;
   weather: string;
   laps: number;
@@ -85,9 +91,10 @@ type Room = Rules & {
   drivers: { name: string; ready: boolean; away: boolean; color: string }[];
 };
 const localRules = (): Rules => ({
+  jolt: config.jolt,
   track: config.track < builtins ? config.track : 0,
   laps: config.laps,
-  bots: Math.min(config.bots, 12),
+  bots: botCount(config.bots),
   weather: config.weather,
   skill: skill[levels.indexOf(config.difficulty)],
   ceremony: config.ceremony,
@@ -216,9 +223,9 @@ function roomView() {
     `<div class="brief">
  <section class="invite"><div><small class="tiny">Room code</small><div class="roomCode">${code}</div></div><div class="actions"><button class="secondary" id="copyCode">Copy code</button><button class="secondary" id="invite">Copy invite</button><button class="secondary" id="shareLink">Share</button></div></section>
  <p class="hint" id="feedback" role="status">${local ? "This link opens on this computer. Use the hosted game address to invite friends." : "Friends can enter this code in Multiplayer or open your invite link."}</p>
- <section class="lobbyGrid"><div class="panel roster">${header("Drivers · " + drivers.length + " / 8")}
+ <section class="lobbyGrid"><div class="panel roster">${header("Drivers · " + drivers.length + " / " + raceCapacity)}
  ${drivers.map((p, i) => `<div class="row" style="--paint:${p.color}"><div><b>${esc(p.name)}</b> ${i === id ? "(you)" : ""}${i === 0 ? "<br><small>Host</small>" : ""}</div><small class="${p.ready ? "ready" : ""}">${p.away ? "Reconnecting" : p.ready ? "Ready" : "In garage"}</small></div>`).join("")}
- <small>${m.bots ? "+ " + m.bots + " AI drivers · " + levels[skill.indexOf(m.skill)] : "Human drivers only"}</small><small>All drivers confirm again when the host changes race settings.</small>
+ <small>${m.bots ? "+ " + m.bots + " AI drivers · " + levels[skill.indexOf(m.skill)] : "Human drivers only"}</small><small>Eight cars total. Friends replace AI drivers as the grid fills.</small><small>All drivers confirm again when the host changes race settings.</small>
  </div><div class="panel"><div class="preview"><div><h3>${esc(tracks[m.track].name)}</h3><small>${map.length.toFixed(3)} km · ${(map.length * m.laps).toFixed(1)} km total</small>${id ? "" : '<button id="change">Change circuit ' + icon("next", 14) + "</button>"}</div>${map.svg}</div>
  <div class="settingsGrid">${select(
    "laps",
@@ -228,9 +235,9 @@ function roomView() {
  )}${select("weather", "Conditions", weather, m.weather)}${select(
    "bots",
    "AI drivers",
-   Array.from({ length: 13 }, (_, i) => i),
+   Array.from({ length: raceCapacity - drivers.length + 1 }, (_, i) => i),
    m.bots,
- )}${select("pace", "AI pace", levels, levels[skill.indexOf(m.skill)])}${select("contact", "Car contact", ["On", "Ghosts"], m.contact ? "On" : "Ghosts")}${select("ceremony", "Ceremony", ["On", "Off"], m.ceremony ? "On" : "Off")}</div>
+ )}${select("pace", "AI pace", levels, levels[skill.indexOf(m.skill)])}${select("contact", "Car contact", ["On", "Ghosts"], m.contact ? "On" : "Ghosts")}${select("ceremony", "Ceremony", ["On", "Off"], m.ceremony ? "On" : "Off")}${select("collisions", "Collisions", ["Classic", "Jolt (experimental)"], m.jolt ? "Jolt (experimental)" : "Classic")}</div>
  </div></section>
  <div class="actions">${btn("close", "Leave room")}<button class="${drivers[id].ready ? "secondary" : "primary"}" id="ready">${drivers[id].ready ? "Unready" : "Ready up"}</button>${id === 0 ? '<button class="primary" id="start" ' + (ready ? "" : "disabled") + ">Start race " + icon("arrow") + "</button>" : ""}</div></div>`,
   );
@@ -273,6 +280,7 @@ function roomView() {
           track: m.track,
           laps: +$("laps").value,
           bots: +$("bots").value,
+          jolt: $("collisions").value === "Jolt (experimental)",
           skill: skill[levels.indexOf($("pace").value)],
           weather: $("weather").value,
           assist: playerAids.assist,
@@ -368,6 +376,8 @@ async function connect(cmd: "create" | "join", deadline = Date.now() + 90000) {
     const resumed = retries > 0;
     retries = 0;
     current = m;
+    net.bots = current.bots;
+    net.jolt = current.jolt === true;
     net.names = current.drivers.map((d) => d.name);
     net.colors = current.drivers.map((d) => d.color);
     net.ceremony = m.ceremony;
@@ -380,7 +390,6 @@ async function connect(cmd: "create" | "join", deadline = Date.now() + 90000) {
         Object.assign(config, {
           track: m.track,
           laps: m.laps,
-          bots: m.bots,
           weather: m.weather,
         });
         go("online");

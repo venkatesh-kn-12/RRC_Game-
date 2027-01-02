@@ -97,9 +97,9 @@ export class Episode {
       s = c.s,
       u = controls(a),
       cfg = { ...botSetup, compound: this.compound, hz: 120 };
-    for (let j = 0; j < 8 && !c.lap && !c.damage; j++) step(c, u, t, cfg);
+    for (let j = 0; j < 8 && !c.lap && !c.hadContact; j++) step(c, u, t, cfg);
     const edge = (Math.abs(c.d) * 2) / t.data.width,
-      contact = !!c.damage;
+      contact = c.hadContact;
     if (edge > 1 && !this.outside) this.off++;
     this.outside = edge > 1;
     const parts = rewardTerms(

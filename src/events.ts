@@ -72,6 +72,28 @@ export const amplitude = {
   wave: 0.32,
 };
 
+// The ceremony reads the race classification. It never sorts or edits it.
+export function podiumPlaces(colors: readonly string[]) {
+  return colors.slice(0, 3).map((color, i) => ({
+    color,
+    rank: i + 1,
+    x: [0, -1.68, 1.68][i],
+    height: [1.26, 1.02, 0.95][i],
+  }));
+}
+
+export function podiumEffects(
+  graphics: { particles: boolean; phone: boolean; tier: string },
+  preferences: { lowMotion: boolean; flashes: boolean },
+) {
+  const compact = graphics.phone || graphics.tier === "Low";
+  const particles = graphics.particles && !preferences.lowMotion;
+  return {
+    confetti: particles ? (compact ? 132 : 440) : 0,
+    sparks: particles && preferences.flashes ? (compact ? 32 : 100) : 0,
+  };
+}
+
 // Let the film and countdown follow wall time even below eight frames per second.
 // Cap tab-resume jumps so the shortest shot is still visited.
 export function frameIntervals(previous: number, now: number) {

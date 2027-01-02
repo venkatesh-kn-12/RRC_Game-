@@ -1,6 +1,27 @@
+import { loadContacts } from "../sim/contacts";
+import { fragments } from "../sim/fragments";
+import type { Contacts } from "../sim/physics";
 import { recorder } from "./capture";
+import { benchmarkGrid, botCount } from "../shared/grid";
 import { CrowdEvents, amplitude, frameIntervals } from "./events";
 import { textureBudget } from "./budget";
+import { carCasterLayer } from "./carShadow";
+import { hasDaylight } from "./sunset";
+import { progress, filesFor, scaleLimit } from "./graphics";
+import { selectGraphics, postFX, trackShadows, rememberLoad } from "./gpu";
+import { tyreSmoke } from "./tyreSmoke";
+import { captureRearProjection } from "./livery";
+import { PassTimer } from "./passTimer";
+import { AutoScale, FramePacer, gpuBudgetMs, maxScale, sampleMotion } from "./pacing";
+import {
+  daylight,
+  circuitArtwork,
+  clearPlan,
+  featurePlan,
+  skyLighting,
+  sunMaps,
+  type Daylight,
+} from "./daylight";
 import * as T from "three";
 import { WebDriver } from "./inference";
 import { assistedAction, observe, controls as toControls } from "../sim/neural";
@@ -17,7 +38,10 @@ import {
   names,
   download,
 } from "./state";
-import { angle, Circuit, clamp, mod, barrierOffset } from "../sim/tracks";
+import { angle, Circuit, clamp, mod } from "../sim/tracks";
+import { ChaseCamera } from "./chase";
+import { Replay, recordPose, replayHz, type ReplayPose } from "./replay";
+import { replayControls } from "./replayControls";
 import {
   type Car,
   grid,
@@ -33,14 +57,17 @@ import {
 import { audio } from "./sound";
 import { net } from "./lobby";
 import { loadCars } from "./rb22";
-import { liveryAtlas } from "./livery";
-import { vehicle, V, flat } from "./model";
+import { raceNumbers } from "./raceMarks";
+import { loadBoards, placeBoards, type Boards } from "./spielberg";
+import { loadGrandstand, type Grandstand } from "./grandstand";
+import { vehicle, V, flat, opponentShadows } from "./model";
 import { lights, studio, buildTrack, rise, slope } from "./world";
 import { hud } from "./hud";
 import { fullscreenButton } from "./fullscreen";
 import { cinematic, celebration } from "./film";
+import { loadCeremony, type CeremonyArt } from "./celebration";
 type Frame = Pick<Car, "d" | "x" | "z" | "yaw" | "u" | "gear" | "steer" | "s">;
-const sample = (c: Car): Frame => ({
+const sample = (c: Frame): Frame => ({
   d: c.d,
   x: c.x,
   z: c.z,
@@ -50,66 +77,187 @@ const sample = (c: Car): Frame => ({
   steer: c.steer,
   s: c.s,
 });
-export async function prepareRace() {
-  const levels = await loadCars();
-  return start.bind(null, levels);
+export async function prepareRace(page = "benchmark") {
+  let renderer = new T.WebGLRenderer({
+    antialias:
+      ["High", "Ultra"].includes(
+        cfg.quality === "Custom" ? cfg.textures : cfg.quality,
+      ) || page === "Garage",
+    powerPreference: "high-performance",
+  });
+  try {
+    const enabled =
+      page === "online" ? net.jolt : page !== "Garage" && cfg.jolt === true;
+    const status = document.querySelector<HTMLElement>(".assetStatus");
+    const gfx = await selectGraphics(renderer, cfg, status);
+    if(gfx.auto && gfx.high && page!=="Garage"){
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer=new T.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+    }
+    const plan = clearPlan(gfx.tier, location.search);
+    const solo = page === "Garage" || page === "Physics Lab";
+    const people = !solo && page !== "benchmark" &&
+      (page === "online" ? net.ceremony : cfg.ceremony || cfg.intro || sessionStorage.apexWatchIntro === "1");
+    const { spielberg, useSurface } = circuitArtwork(
+      page === "Garage" ? undefined : course(), cfg.weather, plan.forced,
+    );
+    const report = progress(
+      filesFor(
+        gfx.tier,
+        spielberg,
+        useSurface,
+        solo,
+        page !== "Garage",
+        people,
+      ),
+      status,
+      gfx.label,
+    );
+    const [levels, contacts, boards, stand, day, cast] = await Promise.all([
+      loadCars(renderer, gfx, report, solo),
+      enabled ? loadContacts() : undefined,
+      page !== "Garage"
+        ? loadBoards(renderer, gfx.tier, spielberg, report)
+        : undefined,
+      page !== "Garage"
+        ? loadGrandstand(renderer, gfx.tier, report)
+        : undefined,
+      useSurface
+        ? daylight(renderer, plan, gfx.tier, report, cfg.weather).catch((error) => {
+            console.warn("Circuit surface unavailable", error);
+            return undefined;
+          })
+        : undefined,
+      people ? loadCeremony(renderer, gfx.tier, report) : undefined,
+    ]);
+    return Object.assign(
+      start.bind(null, levels, renderer, contacts, boards, stand, day, cast),
+      {
+        cancel: () => {
+          day?.dispose();
+          renderer.dispose();
+          renderer.forceContextLoss();
+        },
+      },
+    );
+  } catch (error) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    throw error;
+  }
 }
 function start(
   levels: Awaited<ReturnType<typeof loadCars>>,
+  renderer: T.WebGLRenderer,
+  contacts: Contacts | undefined,
+  boards: Boards | undefined,
+  stand: Grandstand | undefined,
+  day: Daylight | undefined,
+  cast: CeremonyArt | undefined,
   page: string,
   mode: number,
   onLap?: (time: number) => void,
 ) {
   const abort = new AbortController(),
     options = { signal: abort.signal };
-  const renderer = new T.WebGLRenderer({
-    antialias: cfg.quality !== "Low",
-    powerPreference: "high-performance",
-  });
   const canvas = renderer.domElement;
   stage.append(canvas);
   canvas.style.touchAction = "none";
-  let scale =
-    cfg.quality === "High"
-      ? Math.min(devicePixelRatio, 2)
-      : cfg.quality === "Medium"
-        ? 1
-        : 0.77;
+  const gfx = levels.graphics;
+  canvas.dataset.graphics = gfx.label;
+  const pacer = new FramePacer(gfx.limit);
+  const adaptive = gfx.auto && page !== "Garage";
+  const high = gfx.high;
+  const fixed =
+    page === "Garage"
+      ? Math.min(2, devicePixelRatio)
+      : gfx.custom
+        ? gfx.scale
+        : high
+          ? Math.min(gfx.ultra ? 2 : 1.5, devicePixelRatio)
+          : gfx.scale;
+  const cap = adaptive ? maxScale(gfx.tier, devicePixelRatio, true) : fixed;
+  const resolution = new AutoScale(
+    cap,
+    adaptive ? Math.min(gfx.scale, cap) : fixed,
+    high ? 0.62 : 0.52,
+  );
+  const feature = featurePlan(
+    gfx,
+    day?.plan ?? clearPlan(gfx.tier, ""),
+    resolution,
+  );
+  let windows = 0,
+    over = 0,
+    texMiB = 64;
+  let rain: ReturnType<typeof buildTrack>["rain"];
+  let shadows: ReturnType<typeof trackShadows>;
+  let lost = false;
+  const limit = () =>
+    scaleLimit(
+      gfx,
+      innerWidth,
+      innerHeight,
+      texMiB,
+      renderer.capabilities.maxTextureSize,
+      !!smoke,
+    );
+  let cascades: ReturnType<typeof sunMaps> | undefined;
+  let scale = resolution.scale;
   const garage = page === "Garage",
     online = page === "online",
     sandbox = page === "Physics Lab",
     trial = mode === 1 && !online;
+  const duel = !online && !sandbox && !garage && session.opponent,
+    watch = online ? net.model : session.watch;
+  const smoke = garage ? undefined : tyreSmoke(gfx, duel ? "Clear" : cfg.weather);
   const camera = new T.PerspectiveCamera(50, 1, 0.035, 2800),
     scene = new T.Scene(),
+    podiumStage = new T.Scene(),
     room = new T.Scene();
   const size = () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(scale);
-    renderer.setSize(innerWidth, innerHeight, false);
+    scale = Math.min(limit(), resolution.scale);
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, scale);
   };
   size();
   window.addEventListener("resize", size, options);
   const generator = new T.PMREMGenerator(renderer),
-    environment = new RoomEnvironment(),
-    target = generator.fromScene(environment, 0.04, 0.1, 100);
+    environment = new RoomEnvironment();
+  let target = generator.fromScene(environment, 0.04, 0.1, 100);
   scene.environment = room.environment = target.texture;
-  scene.environmentIntensity = 0.39;
+  const skyTarget = day?.probe(generator);
+  if (skyTarget) scene.environment = skyTarget.texture;
+  scene.environmentIntensity = day ? 0.54 : 0.39;
   room.environmentIntensity = 0.56;
-  const rearTarget = new T.WebGLRenderTarget(512, 96),
+  const rearTarget = gfx.ultra
+      ? new T.WebGLRenderTarget(1024, 192)
+      : high
+        ? new T.WebGLRenderTarget(512, 96)
+        : new T.WebGLRenderTarget(320, 60),
     rearCamera = new T.PerspectiveCamera(34, 512 / 96, 0.18, 420);
-  const gl = renderer.getContext() as WebGL2RenderingContext,
-    ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  let ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  let passTimer: PassTimer | undefined;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpuName =
+    gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) ||
+    "GPU unavailable";
   let pending: WebGLQuery | null = null,
-    gpu = "n/a";
+    gpuTotal = 0,
+    gpuSamples = 0,
+    queryFrame = 0;
   environment.dispose();
   generator.dispose();
   let raf = 0,
     loadingFrames = 0;
-  const capture = recorder(renderer, scene, room),
+  const capture = recorder(renderer, scene, room, gfx.label),
     audience = new CrowdEvents();
-  const duel = !online && !sandbox && !garage && session.opponent,
-    watch = online ? net.model : session.watch;
+  const post = garage ? undefined : postFX(
+    renderer, gfx, day?.sunset, day?.night, !duel && cfg.weather === "Rain", smoke,
+  );
   const mix = duel ? (session.pilotMix ?? 0) : 0;
   session.pilotMix = undefined;
   session.watch = session.opponent = undefined;
@@ -139,6 +287,38 @@ function start(
       : undefined,
   );
   let crashedDemo = false;
+  const disposeGraphics=()=>{
+    for (const world of [scene, room, podiumStage])
+      world.traverse((o) => {
+        if (o instanceof T.Mesh && o.material.uniforms?.panorama)
+          o.material.uniforms.panorama.value.dispose();
+        if (o instanceof T.Mesh || o instanceof T.Points) {
+          o.geometry.dispose();
+          if (o instanceof T.InstancedMesh) o.dispose();
+          if (o instanceof T.SkinnedMesh) o.skeleton.dispose();
+          for (const m of Array.isArray(o.material)
+            ? o.material
+            : [o.material]) {
+            m.map?.dispose();
+            m.roughnessMap?.dispose();
+            m.dispose();
+          }
+        }
+      });
+
+    rain?.dispose();
+    smoke?.dispose();
+    post?.dispose();
+    shadows?.dispose();
+    cascades?.dispose();
+    skyTarget?.dispose();
+    day?.dispose();
+    levels.rubber.dispose();levels.carbon.dispose();
+    rearTarget.dispose();
+    if (pending) gl.deleteQuery(pending);
+    passTimer?.discard();
+    target.dispose();
+  };
   const clean = () => {
     for (const b of brains) b?.worker.close();
     if (crashedDemo) recorded.length = 0;
@@ -155,30 +335,64 @@ function start(
     audio.spatial(1000, 0, 0, 0, 0);
     if (duel) net.names = [];
     if (online) net.leave();
-    for (const world of [scene, room])
-      world.traverse((o) => {
-        if (o instanceof T.Mesh && o.material.uniforms?.panorama)
-          o.material.uniforms.panorama.value.dispose();
-        if (o instanceof T.Mesh || o instanceof T.Points) {
-          o.geometry.dispose();
-          if (o instanceof T.InstancedMesh) o.dispose();
-          for (const m of Array.isArray(o.material)
-            ? o.material
-            : [o.material]) {
-            m.map?.dispose();
-            m.dispose();
-          }
-        }
-      });
-    rearTarget.dispose();
-    if (pending) gl.deleteQuery(pending);
-    target.dispose();
+    rememberLoad(gfx,windows,over);
+    if(!lost)disposeGraphics();
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
   };
-  const atlas = liveryAtlas();
-  const hero = vehicle(levels, atlas, cfg.team);
+  // Keep the race state and all CPU-side source textures alive across
+  // context loss. Three reconstructs WebGL handles on restoration.
+  canvas.addEventListener(
+    "webglcontextlost",
+    (event) => {
+      event.preventDefault();
+      lost = true;
+      pending = null;
+      passTimer = undefined;
+      // Release Three's resource registrations in the old context. Trying
+      // to delete old handles after restoration causes INVALID_OPERATION.
+      disposeGraphics();
+      cascades=undefined;
+      notice("Graphics interrupted. Waiting for the GPU…");
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "webglcontextrestored",
+    () => {
+      lost = false;
+      ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+      if (!garage) {
+        prevTime =
+          startTime =
+          frames =
+          ms =
+          gpuTotal =
+          gpuSamples =
+          nextMirror =
+            0;
+      }
+      const pm = new T.PMREMGenerator(renderer);
+      const env = new RoomEnvironment();
+      target = pm.fromScene(env, 0.04, 0.1, 100);
+      room.environment = target.texture;
+      podiumStage.environment = target.texture;
+      if (!skyTarget) scene.environment = target.texture;
+      if (day && skyTarget) day.probe(pm, skyTarget);
+      // Recreate both cascades together. The far map normally draws only
+      // every fourth frame and has no valid depth data after context loss.
+      cascades?.dispose();
+      cascades = undefined;
+      day?.resetMaps();
+      env.dispose();
+      pm.dispose();
+      size();
+      notice("Graphics restored");
+    },
+    options,
+  );
+  const hero = vehicle(levels, cfg.team);
   hero.paintwork.color.set(cfg.color || teams[cfg.team][1]);
   hero.unoccupied();
   if (garage) {
@@ -208,7 +422,6 @@ function start(
     const render = (now: number) => {
       hero.paintwork.color.set(cfg.color || teams[cfg.team][1]);
       hero.trim.color.set(teams[cfg.team][2]);
-      hero.finish.team = cfg.team;
       if (!drag && now - last > 2500 && !cfg.lowMotion) a += 0.0013;
       const radius =
         zoom *
@@ -249,10 +462,13 @@ function start(
     total = duel
       ? 2
       : online
-        ? net.names.length + cfg.bots
+        ? net.names.length + net.bots
         : trial || sandbox
           ? 1
-          : cfg.bots + 1;
+          : benchmarkGrid(
+              new URLSearchParams(location.search),
+              botCount(cfg.bots) + 1,
+            );
   const cars = Array.from({ length: total }, (_, i) =>
       grid(t, i, setup, sandbox ? 1 : laps),
     ),
@@ -264,20 +480,34 @@ function start(
       id: mid,
     });
   }
-  const sky = lights(scene, t),
-    world = buildTrack(scene, t);
+  const sky = lights(scene, t, day),
+    world = buildTrack(scene, t, day, gfx, sky.material.uniforms.panorama.value, stand, boards?.gantry);
+  rain = world.rain;
+  world.updateSurface?.(feature("surface"));
+  if (day) skyLighting(day, sky);
+  const updateBoards = boards && placeBoards(scene, t, boards);
+  const numbers = raceNumbers(cars.length, player);
   const models = cars.map((c, i) => {
-    const obj = i === player ? hero : vehicle(levels, atlas, i, false);
-    obj.finish.number = i % 24;
+    const obj = i === player ? hero : vehicle(levels, i, false, numbers[i]);
     if (online && net.colors[i]) obj.paintwork.color.set(net.colors[i]);
     scene.add(obj.g);
     obj.pose(c);
     return obj;
   });
+  const updateShadows = opponentShadows(
+    scene,
+    models.filter((m) => m !== hero),
+  );
+  if (!day || !high) shadows = trackShadows(renderer, scene, gfx);
+  if (gfx.phone) {
+    texMiB = textureBudget(scene, room);
+    size();
+  }
+  hero.finish.rear.value = rearTarget.texture;
   hero.mirror.map = rearTarget.texture;
   hero.mirror.color.set("#ffffff");
   const ghostKey =
-    "apexGhost-" +
+    (contacts ? "apexGhost-jolt-" : "apexGhost-") +
     (t.data.venue
       ? t.data.venue.layout + "-" + t.data.surface
       : JSON.stringify(t.data)) +
@@ -287,11 +517,15 @@ function start(
   try {
     if (trial) ghostData = JSON.parse(localStorage.getItem(ghostKey) || "null");
   } catch {}
-  const ghost = trial && ghostData ? vehicle(levels, atlas, 1, false) : null;
+  const ghost = trial && ghostData ? vehicle(levels, 1, false) : null;
   if (ghost) {
     scene.add(ghost.g);
+    // The translucent reference lap must not leave an opaque second car
+    // shadow when the player catches it.
+    ghost.shade.visible = false;
     ghost.g.traverse((m) => {
       if (m instanceof T.Mesh) {
+        m.layers.disable(carCasterLayer);
         m.material.transparent = true;
         m.material.opacity = 0.27;
         m.material.depthWrite = false;
@@ -303,8 +537,9 @@ function start(
     auto = sandbox || !!onLap,
     debug = false,
     paused = false,
-    finished = false,
-    replay = false;
+    finished = false;
+  let replay: Replay | undefined;
+  let panel: ReturnType<typeof replayControls> | undefined;
   const again = sessionStorage.apexWatchIntro === "1";
   if (!onLap) sessionStorage.removeItem("apexWatchIntro");
   const ceremony = online ? net.ceremony : cfg.ceremony;
@@ -318,14 +553,14 @@ function start(
     count = sandbox ? 0 : 5.15,
     elapsed = 0;
   let sceneFilm: ReturnType<typeof cinematic> | undefined;
-  if (intro) {
+  if (intro && cast) {
     studio(room);
-    const show = vehicle(levels, atlas, cfg.team);
+    const show = vehicle(levels, cfg.team);
     show.paintwork.color.copy(hero.paintwork.color);
     room.add(show.g);
-    sceneFilm = cinematic(room, camera, show, t, capture.event);
+    sceneFilm = cinematic(room, camera, show, t, capture.event, cast);
     void renderer.compileAsync(scene, camera).catch(() => {});
-  }
+  } else intro = false;
   const input = neutral(),
     controls = new Map([[player, input]]),
     held = new Set<string>();
@@ -339,7 +574,9 @@ function start(
     finishTime = 0,
     place = 0,
     showPodium: ReturnType<typeof celebration> | undefined;
-  let chase = true,
+  const follow = new ChaseCamera();
+  let ceremonyTime = 0;
+  let snapCamera = true,
     camPosition = new V(),
     focus = new V(),
     lastHud = -1,
@@ -351,14 +588,14 @@ function start(
     lastSend = 0,
     lastServer: Car | undefined;
   let frames = 0,
+    nextMirror = 0,
     rate = 0,
     startTime = 0,
-    ms = 0,
-    slow = 0;
-  let playingTime = 0,
-    lastSnap = -1;
-  const snaps: Frame[][] = [],
-    previous = cars.map(sample);
+    ms = 0;
+  let lastSnap = -1;
+  const snaps: ReplayPose[][] = [],
+    previous = cars.map(sample),
+    presented = cars.map(sample);
 
   const effects = new T.InstancedMesh(
     new T.BoxGeometry(0.04, 0.04, 0.15),
@@ -367,10 +604,76 @@ function start(
   );
   scene.add(effects);
   effects.visible = false;
+  const simulateChips = contacts ? fragments(contacts, t) : undefined;
+  const chips = simulateChips
+    ? new T.Points(
+        new T.BufferGeometry().setAttribute(
+          "position",
+          new T.BufferAttribute(new Float32Array(72), 3),
+        ),
+        new T.PointsMaterial({ size: 0.047, color: 0xffbc58 }),
+      )
+    : null;
+  if (chips) {
+    chips.frustumCulled = false;
+    scene.add(chips);
+  }
   const flame = new T.Matrix4();
   function say(s: string, duration = 1.6) {
     caption = s;
     until = elapsed + duration;
+  }
+  let photoURL = "";
+  const discardPhoto = () => {
+    if (photoURL) URL.revokeObjectURL(photoURL);
+    photoURL = "";
+  };
+  abort.signal.addEventListener("abort", discardPhoto);
+  async function photo() {
+    const shot = camera.clone();
+    const driver = view === 1;
+    const snapshot = structuredClone(cars);
+    const colors = models.map((m, i) => {
+      snapshot[i].x = m.g.position.x;
+      snapshot[i].z = m.g.position.z;
+      snapshot[i].yaw = -m.g.rotation.y;
+      return m.paintwork.color.clone();
+    });
+    popup(
+      "Photo mode",
+      '<div class="assetStatus"><progress></progress><span>Preparing Ultra…</span></div><div class="actions"><button id="resume" class="secondary">Resume</button></div>',
+      false,
+    );
+    const status = modal.querySelector<HTMLElement>(".assetStatus")!;
+    modal.querySelector<HTMLButtonElement>("#resume")!.onclick = resume;
+    try {
+      const { still } = await import("./photo");
+      if (!status.isConnected || !paused) return;
+      const blob = await still(
+        t,
+        snapshot,
+        player,
+        colors,
+        numbers,
+        shot,
+        driver,
+        status,
+        elapsed,
+      );
+      if (abort.signal.aborted || !status.isConnected || !paused) return;
+      discardPhoto();
+      photoURL = URL.createObjectURL(blob);
+      status.outerHTML =
+        '<img class="photoReview" alt="Ultra race still" src="' +
+        photoURL +
+        '"><div class="actions"><a class="primary" href="' +
+        photoURL +
+        '" download="ApexLab-Ultra.png">Save PNG</a></div>';
+    } catch (error) {
+      console.warn("Ultra photo failed", error);
+      status.textContent =
+        "The photo could not be rendered. Resume to return to the race.";
+    }
   }
   function pause() {
     if (onLap) return;
@@ -384,7 +687,7 @@ function start(
       filmTime = 20;
       app.querySelector(".movie")?.remove();
       app.querySelector(".skip")?.remove();
-      chase = true;
+      snapCamera = true;
       return;
     }
     if (finished) return;
@@ -399,7 +702,7 @@ function start(
         (me.lap + 1) +
         " of " +
         laps +
-        '</p><div class="actions"><button class="primary" id="resume">Resume</button>' +
+        '</p><div class="actions"><button class="primary" id="resume">Resume</button><button class="secondary" id="photo">Ultra photo</button>' +
         fullscreenButton("secondary") +
         (!online ? btn("launch", "Restart") : "") +
         (!online && !sandbox && !trial
@@ -410,6 +713,8 @@ function start(
       false,
     );
     modal.querySelector<HTMLElement>("#resume")!.onclick = resume;
+    modal.querySelector<HTMLButtonElement>("#photo")!.onclick = () =>
+      void photo();
     const retire = modal.querySelector<HTMLElement>("#retire");
     if (retire)
       retire.onclick = () => {
@@ -419,6 +724,7 @@ function start(
       };
   }
   function resume() {
+    discardPhoto();
     paused = false;
     modal.close();
     prevTime = 0;
@@ -427,13 +733,14 @@ function start(
     if (onLap) return;
     if (id === "view") {
       view = (view + 1) % 3;
-      chase = true;
+      snapCamera = true;
       say(["Chase", "Driver", "Top"][view], 1);
     }
     if (id === "reset" && !finished) {
+      smoke?.reset();
       if (online) net.reset();
       else reset(me, t, setup);
-      chase = true;
+      snapCamera = true;
       say("Back on track");
     }
     if (id === "pause") pause();
@@ -442,14 +749,32 @@ function start(
       auto = !auto;
       say(auto ? "Auto drive" : "Manual control");
     }
-    if (id === "debug") debug = !debug;
+    if (id === "debug") {
+      debug = !debug;
+      passTimer?.discard();
+      passTimer = undefined;
+    }
     if (id === "tear") wetUntil = elapsed + 5;
   }
   const { $, update } = hud(t, cars, me, laps, hz, action);
+  if (boards?.gantry) {
+    $("lights").classList.add("bridgeCountdown");
+    // From the first two rows the bridge fills the space under the toolbar.
+    $("lights").classList.toggle("nearBridge", me.s > -30);
+  }
+  function exitReplay() {
+    panel?.dispose();
+    panel = undefined;
+    replay = undefined;
+    held.clear();
+    smoke?.reset();
+    $("result").hidden = false;
+  }
   const touch = matchMedia("(any-pointer: coarse)");
   const tags = cars.map(() => {
     const el = document.createElement("div");
     el.className = "rival";
+    el.style.left = el.style.top = "0";
     $("hud").append(el);
     return el;
   });
@@ -468,6 +793,11 @@ function start(
     "keydown",
     (e) => {
       if (e.repeat) return;
+      if (panel) {
+        held.add(e.code);
+        panel.key(e);
+        return;
+      }
       if (paused) {
         if (e.code === "Escape" || e.code === cfg.keys.pause) {
           e.preventDefault();
@@ -508,8 +838,10 @@ function start(
       held.add(b.dataset.drive!);
     };
     b.oncontextmenu = (e) => e.preventDefault();
-    b.onpointerup = b.onpointercancel = b.onlostpointercapture = () =>
-      held.delete(b.dataset.drive!);
+    b.onpointerup =
+      b.onpointercancel =
+      b.onlostpointercapture =
+        () => held.delete(b.dataset.drive!);
   }
   const down = (k: keyof typeof cfg.keys, code: string) =>
     Number(held.has(cfg.keys[k]) || held.has(code) || held.has(k));
@@ -566,7 +898,7 @@ function start(
       try {
         localStorage.setItem(
           ghostKey,
-          JSON.stringify({ time: me.laps[0], frames: snaps.map((f) => f[0]) }),
+          JSON.stringify({ time: me.laps[0], frames: snaps.map((f) => sample(f[0])) }),
         );
       } catch {
         notice("Storage full. Ghost not saved.");
@@ -631,9 +963,14 @@ function start(
       '<div class="actions"><button class="secondary" id="replay">Highlights</button><button class="secondary" id="share">Result card</button>' +
       btn("Race", "Main menu", "primary") +
       "</div>";
-    $("result").querySelector<HTMLElement>("#replay")!.onclick = () => {
-      replay = true;
-      playingTime = 0;
+    const highlights = $("result").querySelector<HTMLButtonElement>("#replay")!;
+    highlights.disabled = snaps.length < 2;
+    highlights.onclick = () => {
+      if (replay || snaps.length < 2) return;
+      held.clear();
+      replay = new Replay(snaps, cars, player, retired);
+      panel = replayControls($("hud"), replay, camera, exitReplay);
+      $("result").hidden = true;
     };
     $("result").querySelector<HTMLElement>("#share")!.onclick = () => {
       const c = document.createElement("canvas");
@@ -659,17 +996,24 @@ function start(
       a.download = "ApexLab.png";
       a.click();
     };
-    if (ceremony && !retired)
+    if (ceremony && !retired && cast) {
+      const winner = cars.indexOf(order[0]);
+      const display = vehicle(levels, winner, true, numbers[winner]);
+      display.paintwork.color.copy(models[winner].paintwork.color);
+      display.trim.color.copy(models[winner].trim.color);
+      display.pose(grid(t));
+      podiumStage.environment = room.environment;
+      podiumStage.environmentIntensity = 0.63;
       showPodium = celebration(
-        scene,
-        new V(me.x, 14, me.z),
+        podiumStage,
+        cast,
+        display,
         order
           .slice(0, 3)
-          .map((c) =>
-            c === me ? cfg.color || teams[cfg.team][1] : teams[c.id % 6][1],
-          ),
-        place,
+          .map((c) => models[cars.indexOf(c)].paintwork.color.getStyle()),
+        gfx,
       );
+    }
   }
   function sim(dt: number, countdownDelta: number) {
     drive();
@@ -735,15 +1079,17 @@ function start(
           p.x = c.x;
           p.z = c.z;
           p.yaw = c.yaw;
+          p.s = c.s;
+          p.d = c.d;
         });
-      if (online) step(me, input, t, setup);
+      if (online) step(me, input, t, setup, 0, contacts);
       else {
         if (
           recording &&
           !auto &&
           me.tick % Math.round(hz / 15) === 0 &&
           me.u > 4 &&
-          me.damage === 0 &&
+          !me.hadContact &&
           Math.abs(me.d) < t.data.width * 0.45 &&
           recorded.length < 2500
         )
@@ -761,7 +1107,7 @@ function start(
               input.gas - input.brake,
             ],
           });
-        if (recording && me.damage) crashedDemo = true;
+        if (recording && me.hadContact) crashedDemo = true;
         if (watch && !watch.network && me.tick % Math.round(hz / 15) === 0)
           Object.assign(input, modelDrive(watch, me, t, cars));
         else if (auto && !watch) Object.assign(input, pilot(me, t, cars, 1));
@@ -775,21 +1121,35 @@ function start(
           controls,
           laps,
           skill,
+          true,
+          undefined,
+          contacts,
         );
       }
       acc -= h;
-      if (me.tick - lastSnap >= hz / 15) {
-        snaps.push(cars.map(sample));
+      if (me.tick - lastSnap >= hz / replayHz) {
+        snaps.push(cars.map(recordPose));
         lastSnap = me.tick;
         if (snaps.length > 16000) snaps.shift();
       }
     }
-    if (me.done) results();
+    if (me.done) {
+      if (me.tick !== lastSnap) snaps.push(cars.map(recordPose));
+      results();
+    }
   }
   function cameraAt(c: Frame, dt: number, post = false) {
+    if (view === 0 && !post) {
+      follow.update(t, c, me, cfg, dt, snapCamera, camera.aspect);
+      camera.position.copy(follow.eye);
+      camera.lookAt(follow.focus);
+      camera.fov = follow.fov;
+      camera.updateProjectionMatrix();
+      snapCamera = false;
+      return;
+    }
     const cs = Math.cos(c.yaw),
-      sn = Math.sin(c.yaw),
-      v = Math.max(0, c.u);
+      sn = Math.sin(c.yaw);
     const height =
         view === 1 && !post
           ? models[player].g.position.y
@@ -805,7 +1165,7 @@ function start(
       look: T.Vector3,
       fov = 54;
     if (post) {
-      const tv = Math.floor(playingTime / 4) % 2 === 0,
+      const tv = Math.floor((elapsed - finishTime) / 4) % 2 === 0,
         p = t.at(c.s + (tv ? 18 : 2), tv ? 11 : -26);
       eye = new V(p.x, height + (tv ? 4.15 : 24), p.z);
       look = rel(0, 0.48);
@@ -823,63 +1183,50 @@ function start(
           Math.atan(Math.tan((cfg.fov * Math.PI) / 360) / camera.aspect) *
           180) /
         Math.PI;
-    } else if (view === 2) {
+    } else {
       eye = rel(-cfg.height * 0.17, cfg.height);
       look = rel(7, 0);
       fov = 54;
-    } else {
-      const lift = cfg.lowMotion ? 0 : me.wheels[0].travel * 0.89;
-      eye = rel(-6.72 - v * 0.013, 2.39 + lift);
-      look = rel(5.8 + v * 0.047, 0.48);
-      fov = 49 + (cfg.lowMotion ? 0 : v * 0.098);
     }
+    // A horizontal 100° setting becomes almost 140° vertically on a phone,
+    // exposing the inside of the driver model. Keep the wheel in frame.
+    if (view === 1 && !post && camera.aspect < 1) fov = Math.min(fov, 86);
     if (camera.aspect < 1 && view !== 1) fov += 19;
-    const snap = chase || cfg.lowMotion || view === 1 || post;
+    const snap = snapCamera || cfg.lowMotion || view === 1 || post;
     camPosition.lerp(eye, snap ? 1 : 1 - Math.exp(-dt * 15));
     focus.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 20));
-    // Keep the chase camera on the track side of the fence.
-    if (view === 0 && !post) {
-      const p = t.project(camPosition.x, camPosition.z, me.s);
-      const max = t.data.width / 2 + barrierOffset(t.data) - 1.6;
-      const over = p.d - clamp(p.d, -max, max);
-      camPosition.x += over * Math.sin(p.yaw);
-      camPosition.z -= over * Math.cos(p.yaw);
-    }
     camera.position.copy(camPosition);
     camera.lookAt(focus);
     if (view === 1 && !cfg.stable && !cfg.lowMotion && !post)
       camera.rotateZ(-me.roll - t.bank(me.s));
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    chase = false;
+    snapCamera = false;
   }
-  function tune(fps: number) {
-    if (cfg.auto && fps < 46 && scale > 0.62 && ++slow >= 2) {
-      scale = Math.max(0.62, scale * 0.82);
-      size();
-      slow = 0;
-    }
-  }
-  let filmWindow = 0,
-    filmFrames = 0;
   function render(now: number) {
+    if (lost || !pacer.due(now)) {
+      raf = requestAnimationFrame(render);
+      return;
+    }
+    const startCpu = performance.now();
     const { presentation, simulation: dt } = frameIntervals(prevTime, now);
     prevTime = now;
     if (paused && !online) {
+      startTime = frames = ms = gpuTotal = gpuSamples = 0;
+      passTimer?.resetWindow();
       raf = requestAnimationFrame(render);
       return;
+    }
+    // Resizing clears WebGL's drawing buffer. Do it before the next draw,
+    // never between the last draw and the browser presenting that frame.
+    if (scale !== Math.min(limit(), resolution.scale)) {
+      scale = resolution.scale;
+      size();
     }
     elapsed += dt;
     $("hud").hidden = intro;
     if (intro) {
       filmTime += presentation;
-      if (!filmWindow) filmWindow = now;
-      filmFrames++;
-      if (now - filmWindow >= 1000) {
-        tune((1000 * filmFrames) / (now - filmWindow));
-        filmFrames = 0;
-        filmWindow = now;
-      }
       const shot = sceneFilm!(filmTime);
       app.querySelector(".subtitle")!.textContent = cfg.captions
         ? shot.cue
@@ -893,26 +1240,30 @@ function start(
       return;
     }
     if (!finished) sim(dt, presentation);
+    if (replay && !replay.advance(dt)) exitReplay();
+    const frame = replay?.cars;
+    const subject = frame?.[player] ?? me;
+    const sceneTime = replay?.time ?? elapsed;
+    const sceneStep = replay ? (replay.paused ? 0 : dt * replay.rate) : dt;
     const since = elapsed - finishTime,
       podium =
         finished &&
         since > (cfg.lowMotion || retired || !ceremony ? 0.15 : 3.4) &&
         !replay;
-    if (finished) playingTime += dt;
+    const particles = gfx.particles && resolution.enabled("particles");
+    rain?.begin(sceneTime, cfg.lowMotion || podium || !particles, subject.u, subject.yaw);
     $("result").hidden = !podium;
+    podiumStage.visible = podium;
     if (podium && showPodium) {
-      camera.fov = 43;
-      camera.updateProjectionMatrix();
-      showPodium(since, camera);
+      // Highlights temporarily hide the stage. Resume from the same gesture.
+      if (!cfg.lowMotion) ceremonyTime += presentation;
+      showPodium(ceremonyTime, camera, $("result").getBoundingClientRect());
     } else {
-      const frame = replay
-        ? snaps[Math.max(0, snaps.length - 180) + Math.floor(playingTime * 15)]
-        : undefined;
-      if (replay && (!frame || playingTime >= 12)) replay = false;
+      if (camera.view?.enabled) camera.clearViewOffset();
       cars.forEach((c, i) => {
         const model = models[i];
         const pose = frame
-          ? { ...c, ...frame[i] }
+          ? frame[i]
           : finished && !cfg.lowMotion && !retired
             ? { ...c }
             : c;
@@ -925,28 +1276,35 @@ function start(
             pose.yaw += Math.PI * 2 * a;
         }
         model.g.visible =
-          i === player || Math.hypot(pose.x - me.x, pose.z - me.z) < 340;
+          i === player || Math.hypot(pose.x - subject.x, pose.z - subject.z) < 340;
         if (model.g.visible) {
-          model.pose(pose, i === player && view === 1 && !finished);
-          const bank = t.bank(pose.s);
-          model.g.position.y = rise(t, pose.s) - pose.d * Math.tan(bank);
-          model.g.rotation.order = "YZX";
-          model.g.rotation.z = slope(t, pose.s);
-          model.g.rotation.x = bank;
-          if (!online && !finished && count <= 0) {
-            const p = previous[i],
-              f = clamp(1 - acc / h, 0, 1);
-            model.g.position.x += (p.x - c.x) * f;
-            model.g.position.z += (p.z - c.z) * f;
-            model.g.rotation.y -= angle(p.yaw - c.yaw) * f;
-          }
+          const interpolate = !online && !finished && count <= 0;
+          const lag = interpolate ? clamp(h - acc, 0, h) : 0;
+          model.pose(
+            pose,
+            i === player && view === 1 && !finished,
+            sceneStep,
+            lag,
+            !!frame || (online && i !== player),
+          );
+          const point = interpolate
+            ? sampleMotion(presented[i], previous[i], c, lag / h)
+            : pose;
+          const bank = t.bank(point.s);
+          model.g.position.set(
+            point.x,
+            rise(t, point.s) - point.d * Math.tan(bank),
+            point.z,
+          );
+          model.g.rotation.set(bank, -point.yaw, slope(t, point.s), "YZX");
+          rain?.emit(model.g, pose.u);
         }
       });
       if (ghost && ghostData) {
         const f = ghostData.frames[Math.floor((me.tick / hz) * 15)];
         ghost.g.visible = !!f && !finished && me.tick > hz;
         if (f) {
-          ghost.pose({ ...me, ...f });
+          ghost.pose({ ...me, ...f }, false, dt, 0, true);
           ghost.g.position.y =
             rise(t, f.s) - (f.d || 0) * Math.tan(t.bank(f.s));
           ghost.g.rotation.order = "YZX";
@@ -960,9 +1318,16 @@ function start(
       smooth.x = chassis.position.x;
       smooth.z = chassis.position.z;
       smooth.yaw = -chassis.rotation.y;
-      cameraAt(
-        frame?.[player] ||
-          (finished && !cfg.lowMotion && !retired
+      if (!online && !finished && count <= 0) {
+        smooth.s = presented[player].s;
+        smooth.d = presented[player].d;
+      }
+      if (replay) {
+        replay.camera(t, camera);
+        panel?.update(dt, held);
+      } else {
+        cameraAt(
+          finished && !cfg.lowMotion && !retired
             ? {
                 ...me,
                 ...t.at(
@@ -972,10 +1337,11 @@ function start(
                         clamp(since / 3.4, 0, 1) ** 2),
                 ),
               }
-            : smooth),
-        dt,
-        finished,
-      );
+            : smooth,
+          dt,
+          finished,
+        );
+      }
       if (cinematicLaunch && !finished && me.tick < hz * 1.6) {
         const k = clamp(count / 5.15 + (0.28 - (me.tick / hz) * 0.175), 0, 1);
         camera.position.y += 3.3 * k;
@@ -983,7 +1349,10 @@ function start(
       }
     }
     camera.updateMatrixWorld();
+    world.updateLights?.(subject.s, resolution.enabled("atmosphere"));
+    updateBoards?.(camera.position);
     for (const model of models) model.chooseDetail(camera.position);
+    updateShadows?.();
     ghost?.chooseDetail(camera.position);
     cars.forEach((c, i) => {
       const tag = tags[i],
@@ -997,20 +1366,26 @@ function start(
           tag.hidden = true;
           return;
         }
-        tag.style.left = 50 + v.x * 50 + "%";
-        tag.style.top = 50 - v.y * 50 + "%";
-        if (elapsed - lastHud > 0.066)
+        tag.style.transform =
+          "translate3d(" +
+          (1 + v.x) * innerWidth * 0.5 +
+          "px," +
+          (1 - v.y) * innerHeight * 0.5 +
+          "px,0) translate(-50%, -100%)";
+        const rank = 1 + cars.filter((b) => b.s > c.s).length;
+        if (tag.dataset.rank !== String(rank)) {
+          tag.dataset.rank = String(rank);
           tag.innerHTML =
-            1 +
-            cars.filter((b) => b.s > c.s).length +
+            rank +
             '<i style="background:' +
             teams[i % 6][1] +
             '"></i>' +
             esc(net.names[i] || names[i]);
+        }
       }
     });
     sky.position.copy(camera.position);
-    const tunnel = world.updateScenery(me.s, view === 2 || finished);
+    const tunnel = world.updateScenery(subject.s, view === 2 || finished);
     canvas.style.filter = tunnel ? "brightness(0.62)" : "none";
     const light = count > 0 ? clamp(Math.ceil(5.04 - count), 0, 5) : 0;
     if (lastLight !== light) {
@@ -1022,12 +1397,12 @@ function start(
         capture.event("music:start");
       }
     }
+    boards?.gantry.setTime(replay?.time ?? me.tick / hz);
     world.signals.forEach((m, i) => {
       m.color.set(i < light ? "#ff2014" : "#370709");
     });
     world.line.visible = cfg.line && !finished;
-    world.rain.position.copy(camera.position);
-    world.rain.position.y -= (elapsed * 15) % 3;
+    world.treeRange.value = gfx.vegetation && resolution.enabled("vegetation") ? 2800 : 280;
     const crowd = Math.max(
       0,
       1 - Math.abs(mod(me.s + t.length / 2, t.length) - t.length / 2) / 150,
@@ -1081,24 +1456,32 @@ function start(
       capture.event("crowd:" + change);
       if (change === "impact") audio.score?.cue(change);
     }
-    world.pulse.value = cfg.lowMotion ? 0 : amplitude[audience.state];
-    world.wave.value = audience.state === "wave" ? 1 : 0;
-    world.animateCrowd(elapsed, audience.state, scale);
-    world.cheer.value = cfg.lowMotion
-      ? 0
-      : elapsed * (finished ? 14 : 5 + crowd * 3);
-    world.crowd.visible =
-      podium ||
-      camera.position.distanceTo(world.stands.getWorldPosition(new V())) < 230;
+    world.animateCrowd(sceneTime, audience.state);
+    world.section?.update(
+      camera, sceneTime, audience.state, cfg.density, cfg.lowMotion, crowd > 0.42,
+      canvas.height,
+    );
     const sliding =
       Math.max(...me.wheels.map((a) => Math.abs(a.slip))) > 0.22 && me.u > 12;
-    effects.visible =
-      !finished &&
-      (me.hit > 0.45 || sliding || (t.data.surface === "wet" && me.u > 13));
+    if (chips && simulateChips) {
+      const positions = chips.geometry.getAttribute("position");
+      let n = 0;
+      if (!finished)
+        for (const chip of simulateChips(me, dt)) {
+          if (chip.life > 0)
+            positions.setXYZ(n++, chip.x, rise(t, chip.s) + chip.y, chip.z);
+        }
+      chips.visible = particles && n > 0;
+      chips.geometry.setDrawRange(0, n);
+      if (n) positions.needsUpdate = true;
+    }
+    // Contact sparks have a separate trigger and budget from tyre smoke.
+    effects.visible = particles && !finished && !contacts && me.hit > 0.45;
     if (effects.visible) {
-      effects.material.color.set(me.hit > 0.45 ? "#ffb024" : "#b5bcc2");
-      for (let i = 0; i < 60; i++) {
-        const f = (i / 60 + elapsed * 2) % 1;
+      effects.material.color.set("#ffb024");
+      effects.count = gfx.tier === "Low" ? 20 : 60;
+      for (let i = 0; i < effects.count; i++) {
+        const f = (i / effects.count + elapsed * 2) % 1;
         flame.makeRotationY(i + elapsed);
         flame.setPosition(
           me.x - Math.cos(me.yaw) * (2 + f * 3) + Math.cos(i),
@@ -1139,13 +1522,15 @@ function start(
                 .map((i) => '<i class="' + (i < light ? "on" : "") + '"></i>')
                 .join("") +
               "</div><b>Hold " +
-              (touch.matches ? "Gas" : cfg.keys.gas.replace("Key", "") + " or ↑") +
+              (touch.matches
+                ? "Gas"
+                : cfg.keys.gas.replace("Key", "") + " or ↑") +
               " to launch</b>"
             : "";
       $("visor").hidden = view !== 1 || finished;
       $("visor").classList.toggle(
         "wet",
-        cfg.weather === "Rain" && wetUntil < elapsed,
+        !!rain && particles && wetUntil < elapsed,
       );
       if (!finished && count <= 0) {
         if (me.hit > 0.96) say("Yellow flag · Contact");
@@ -1169,13 +1554,15 @@ function start(
       let hint = "";
       if (!finished && !count && me.u < 3) {
         if (me.gear < 0)
-          hint = touch.matches ? "Gas to drive forward" : "Reverse · ↑ to drive forward";
+          hint = touch.matches
+            ? "Gas to drive forward"
+            : "Reverse · ↑ to drive forward";
         else
           hint = touch.matches
             ? "Hold Brake for reverse"
             : "↑ Accelerate   ·   Hold ↓ to reverse   ·   R Reset";
       }
-      $("cap").textContent = elapsed < until ? caption : hint;
+      $("cap").textContent = replay ? "" : elapsed < until ? caption : hint;
       lastHud = elapsed;
     }
     if (prevGear !== me.gear) {
@@ -1189,39 +1576,124 @@ function start(
       finished ? 0.75 : crowd * (0.29 + Math.abs(amplitude[audience.state])),
       view === 1,
     );
-    if (view === 1 && !finished && frames % 3 === 0) {
-      const x = Math.cos(me.yaw),
-        z = Math.sin(me.yaw);
-      rearCamera.position.set(
-        me.x - 2.4 * x,
-        0.91 + rise(t, me.s - 2.4),
-        me.z - 2.4 * z,
-      );
-      rearCamera.lookAt(me.x - 50 * x, 0.2 + rise(t, me.s - 50), me.z - 50 * z);
-      hero.g.visible = false;
-      renderer.setRenderTarget(rearTarget);
-      renderer.render(scene, rearCamera);
-      renderer.setRenderTarget(null);
-      hero.g.visible = true;
+    // Both mirrors use one rear view. Bound its refresh rate independently
+    // of the display and refresh immediately when entering the cockpit.
+    // Time the whole render, including mirrors. Poll asynchronously and
+    // stagger probes to avoid sampling a single phase of mirror refresh.
+    if (debug && ext) passTimer ??= new PassTimer(gl, ext.TIME_ELAPSED_EXT);
+    const ready = pending && gl.getQueryParameter(pending, gl.QUERY_RESULT_AVAILABLE);
+    const partsReady = passTimer?.ready();
+    if (ext && (ready || partsReady)) {
+      const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+      if (disjoint) passTimer?.discard();
+      else if (partsReady) passTimer?.collect();
+      if (!disjoint && ready && pending) {
+        const elapsedMs = gl.getQueryParameter(pending, gl.QUERY_RESULT) / 1e6;
+        if (elapsedMs > 0 && elapsedMs < 150) {
+          gpuTotal += elapsedMs;
+          gpuSamples++;
+        }
+      }
+      if (pending && (ready || disjoint)) {
+        gl.deleteQuery(pending);
+        pending = null;
+      }
     }
-    if (
-      ext &&
-      pending &&
-      gl.getQueryParameter(pending, gl.QUERY_RESULT_AVAILABLE)
-    ) {
-      if (!gl.getParameter(ext.GPU_DISJOINT_EXT))
-        gpu =
-          (gl.getQueryParameter(pending, gl.QUERY_RESULT) / 1e6).toFixed(1) +
-          " ms";
-      gl.deleteQuery(pending);
-      pending = null;
-    }
-    const measure = ext && !pending && frames % 12 === 0;
+    const measure = ext && !pending && ++queryFrame % 7 === 0;
     if (measure) {
       pending = gl.createQuery();
       if (pending) gl.beginQuery(ext.TIME_ELAPSED_EXT, pending);
     }
-    renderer.render(scene, camera);
+    passTimer?.beginFrame(!!measure);
+    const reflect = feature("reflection") && !finished;
+    hero.finish.clearcoat.value = feature("paint") ? 1 : 0;
+    hero.finish.reflectRear.value = reflect ? 1 : 0;
+    shadows?.move(camera.position, feature("shadows"));
+    if (day) {
+      const flags = day.flags;
+      flags.time.value = sceneTime;
+      flags.haze.value = feature("haze") && !cfg.lowMotion ? 1 : 0;
+      flags.relief.value = feature("surface") ? 1 : 0;
+      flags.shade.value = high && feature("shadows") ? 1 : 0;
+      flags.blur.value =
+        gfx.motionBlur && !cfg.lowMotion && feature("blur")
+          ? Math.min(0.024, Math.abs(subject.u) * 0.00032)
+          : 0;
+      if (flags.shade.value) {
+        cascades ??= sunMaps(day, scene, renderer);
+        passTimer?.start("Cascades");
+        cascades.draw(camera);
+        passTimer?.end();
+      }
+    }
+    if (view !== 1 && !reflect) nextMirror = 0;
+    if ((view === 1 || reflect) && !finished && now >= nextMirror) {
+      nextMirror =
+        now + (resolution.enabled("reflections") ? (high ? 49 : 96) : 145);
+      const { x, z } = hero.g.position;
+      const dx = Math.cos(-hero.g.rotation.y),
+        dz = Math.sin(-hero.g.rotation.y);
+      rearCamera.position.set(
+        x - 2.4 * dx,
+        0.91 + rise(t, me.s - 2.4),
+        z - 2.4 * dz,
+      );
+      rearCamera.lookAt(x - 50 * dx, 0.2 + rise(t, me.s - 50), z - 50 * dz);
+      hero.g.visible = false;
+      world.line.visible = false;
+      // A spectator is only a few pixels tall in a 96 px mirror.
+      const showAudience = world.section?.audience.visible;
+      if (world.section) world.section.audience.visible = false;
+      if (!high) {
+        for (const model of models)
+          model.chooseDetail(rearCamera.position, true);
+        world.mirrorDetails.visible = false;
+      }
+      renderer.setRenderTarget(rearTarget);
+      // Fit the sky inside the 420 m rear camera frustum.
+      if (day?.sunset || day?.night || rain) sky.scale.setScalar(0.2);
+      passTimer?.start("Rear");
+      renderer.render(scene, rearCamera);
+      passTimer?.end();
+      captureRearProjection(hero.finish.rearProjection.value, rearCamera);
+      if (day?.sunset || day?.night || rain) {
+        sky.scale.setScalar(1);
+        sky.updateMatrixWorld();
+      }
+      if (!high) {
+        world.mirrorDetails.visible = true;
+        for (const model of models) model.chooseDetail(camera.position);
+      }
+      if (world.section) world.section.audience.visible = !!showAudience;
+      renderer.setRenderTarget(null);
+      world.line.visible = cfg.line;
+      hero.g.visible = true;
+      // The rear pass has already updated every object's world matrix.
+      scene.matrixWorldAutoUpdate = false;
+    }
+    if (reflect && rain?.liveReflection) {
+      passTimer?.start("Wet reflection");
+      rain.reflect(renderer, camera, hero.g);
+      passTimer?.end();
+    }
+    const shafts =
+      gfx.rays &&
+      hasDaylight(cfg.weather) &&
+      resolution.enabled("atmosphere");
+    const bloom = gfx.bloom && resolution.enabled("atmosphere");
+    const reduced = cfg.lowMotion || !particles;
+    if (smoke && replay?.cut) replay.rebuildSmoke(smoke, t, camera, reduced);
+    const smokeVisible = (!finished || !!replay) && count === 0 && !rain &&
+      smoke?.update(replay?.cut ? 0 : sceneStep, frame ?? cars, models, camera, reduced, replay?.smoke);
+    if (replay) replay.cut = false;
+    passTimer?.start("Main + post");
+    if (podium && showPodium) renderer.render(podiumStage, camera);
+    else if (post)
+      post.present(scene, camera, shafts, bloom, resolution.enabled("atmosphere"), !!smokeVisible);
+    else renderer.render(scene, camera);
+    passTimer?.end();
+    if (measure && pending) gl.endQuery(ext.TIME_ELAPSED_EXT);
+    scene.matrixWorldAutoUpdate = true;
     capture.frame(
       podium
         ? "podium"
@@ -1236,32 +1708,64 @@ function start(
       scale,
     );
     if (online && ++loadingFrames === 2) net.loaded();
-    if (measure && pending) gl.endQuery(ext.TIME_ELAPSED_EXT);
-    frames++;
-    ms += performance.now() - now;
-    if (!startTime) startTime = now;
-    if (now - startTime > 1000) {
-      rate = Math.round((frames * 1000) / (now - startTime));
-      const info = renderer.info.render;
-      $("debug").textContent =
-        rate +
-        " FPS  ·  " +
-        (ms / frames).toFixed(1) +
-        " ms CPU\n" +
-        info.calls +
-        " draws  ·  " +
-        Math.round(info.triangles / 1000) +
-        "k tris · " +
-        textureBudget(scene, room) +
-        " MiB\n" +
-        hz +
-        " Hz  ·  " +
-        scale.toFixed(2) +
-        "×  ·  GPU " +
-        gpu;
-      tune(rate);
+    if (!startTime || document.hidden || presentation > 0.15) {
       startTime = now;
-      frames = ms = 0;
+      frames = ms = gpuTotal = gpuSamples = 0;
+      passTimer?.resetWindow();
+    } else {
+      frames++;
+      ms += performance.now() - startCpu;
+    }
+    const windowMs = now - startTime;
+    if (windowMs >= 1000 && frames) {
+      const frameMs = windowMs / frames,
+        cpuMs = ms / frames;
+      const gpuMs = gpuSamples ? gpuTotal / gpuSamples : undefined;
+      if (!finished && count <= 0) rain?.updateBudget(gpuMs, cpuMs);
+      rate = Math.round(1000 / frameMs);
+      if (cfg.meter)
+        $("frameMeter").textContent =
+          rate + " FPS · " + frameMs.toFixed(1) + " ms";
+      if (!finished) {
+        windows++;
+        if (frameMs > pacer.budget * 1.2) over++;
+      }
+      if (debug) {
+        const info = renderer.info.render;
+        $("debug").textContent =
+          rate +
+          " FPS / " +
+          Math.round(1000 / pacer.budget) +
+          "  ·  " +
+          cpuMs.toFixed(1) +
+          " ms CPU\n" +
+          info.calls +
+          " draws  ·  " +
+          Math.round(info.triangles / 1000) +
+          "k tris · " +
+          textureBudget(scene, room) +
+          " MiB\n" +
+          hz +
+          " Hz  ·  " +
+          scale.toFixed(2) +
+          "×  ·  GPU " +
+          (gpuMs === undefined ? "n/a" : gpuMs.toFixed(1) + " / " + gpuBudgetMs + " ms") +
+          "\n" +
+          gpuName +
+          "\n" +
+          canvas.width +
+          " × " +
+          canvas.height +
+          " · " +
+          gfx.label +
+          " · Stage " +
+          resolution.stage +
+          (passTimer?.report() ?? "");
+      }
+      if (adaptive && !finished)
+        resolution.update({ frameMs, cpuMs, gpuMs, budget: pacer.budget });
+      startTime = now;
+      frames = ms = gpuTotal = gpuSamples = 0;
     }
     $("debug").hidden = !debug;
     raf = requestAnimationFrame(render);

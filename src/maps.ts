@@ -22,7 +22,9 @@ export function mapData(i: number) {
   return distances.get(i)!;
 }
 export const attribution =
-  '<p class="mapCredit">Adapted circuit outlines by <a href="https://github.com/julesr0y/f1-circuits-svg" target="_blank" rel="noopener">julesr0y</a> and data from <a href="https://github.com/f1db/f1db" target="_blank" rel="noopener">F1DB</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Elevation and scenery are approximate.</p>';
+  '<p class="mapCredit">Adapted circuit outlines by <a href="https://github.com/julesr0y/f1-circuits-svg" target="_blank" rel="noopener">julesr0y</a> and data from <a href="https://github.com/f1db/f1db" target="_blank" rel="noopener">F1DB</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Elevation and scenery are approximate.<br>' +
+  'Building footprints © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a> · ' +
+  '<a download="venue-footprints.json" href="' + new URL("../assets/venue-footprints.json", import.meta.url).href + '">Adapted data</a></p>';
 export const filters = {
   Real: "Real circuits",
   Oval: "Banked ovals",

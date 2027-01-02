@@ -35,18 +35,19 @@ function stats(a: number[]) {
 const times: number[] = [],
   steps: number[] = [],
   memory: number[][] = [];
-let damaged = 0;
+let withContact = 0;
 let accepted = 0,
   rejected = 0,
   replicaMax = 0,
   mismatch = 0;
 rooms(server, {
+  benchmark: true,
   tick(ms, n) {
     times.push(ms);
     steps.push(n);
   },
   record(ok, c, r) {
-    if (!ok && c.damage > 0) damaged++;
+    if (!ok && c.hadContact) withContact++;
     if (ok) accepted++;
     else rejected++;
     replicaMax = Math.max(replicaMax, Math.hypot(c.x - r.x, c.z - r.z));
@@ -254,7 +255,7 @@ try {
     accepted,
     rejected,
     mismatch,
-    damaged,
+    withContact,
     replicaMax,
     tickMs: stats(times),
     overBudget: times.filter((x) => x > 1000 / 60).length,

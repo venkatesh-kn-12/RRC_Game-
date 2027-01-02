@@ -3,6 +3,25 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { WebSocket } from "ws";
 import { rooms } from "../server/rooms";
+import { benchmarkGrid, botCount } from "../shared/grid";
+
+test("normal grids fit eight drivers and only performance tests allow twenty", () => {
+  assert.equal(botCount(19), 7);
+  assert.equal(botCount(7, 2), 6);
+  assert.equal(botCount(7, 8), 0);
+  assert.equal(botCount(0, 2), 0);
+  assert.equal(botCount(-3), 0);
+  assert.equal(botCount(2.9), 2);
+  assert.equal(botCount("7"), 0);
+  const count = (s: string) => benchmarkGrid(new URLSearchParams(s), 8);
+  assert.equal(count("cars=20"), 8);
+  assert.equal(count("measure&cars=20"), 20);
+  assert.equal(count("benchmark&cars=20"), 20);
+  assert.equal(count("benchmark&cars=1"), 1);
+  assert.equal(count("measure&cars=21"), 8);
+  assert.equal(count("measure&cars=-1"), 8);
+});
+
 test(
   "two clients, ready gate, common start, input bounds, reconnect",
   { timeout: 15000 },
@@ -38,11 +57,29 @@ test(
     try {
       const a = await connect(),
         b = await connect();
-      const host = await ask(a, { cmd: "create", laps: 3, track: 0, bots: 0 });
+      const host = await ask(a, {
+        cmd: "create",
+        laps: 3,
+        track: 0,
+        bots: 19,
+        benchmark: true,
+      });
+      assert.equal(host.bots, 7);
       assert.equal(host.brakeHelp, false);
-      const join = await ask(b, { cmd: "join", code: host.code, brakeHelp: true });
+      const join = await ask(b, {
+        cmd: "join",
+        code: host.code,
+        brakeHelp: true,
+      });
       assert.equal(join.id, 1);
+      assert.equal(join.bots, 6);
       assert.equal(join.brakeHelp, true);
+      const configured = await ask(
+        a,
+        { cmd: "configure", laps: 2, track: 0, bots: 99, contact: false },
+        (p) => p.laps === 2,
+      );
+      assert.equal(configured.bots, 6);
       assert.equal((await ask(a, { cmd: "start" })).start, 0);
       await ask(a, { cmd: "ready" }, (p) => p.drivers[0].ready);
       await ask(b, { cmd: "ready" }, (p) => p.drivers[1].ready);
@@ -61,6 +98,7 @@ test(
         rejoin = await ask(c, { cmd: "join", code: host.code, key: join.key });
       assert.equal(rejoin.start, start.start);
       assert.equal(rejoin.id, 1);
+      assert.equal(rejoin.bots, 6);
       assert.equal(rejoin.brakeHelp, true);
       const snapshot = await ask(
         a,
@@ -68,6 +106,7 @@ test(
         (p) => p.self?.tick > 60,
       );
       assert.equal(snapshot.self.gas, 1);
+      assert.equal(snapshot.cars.length, 8);
       assert.ok(snapshot.self.s < 1);
       const backing = await ask(
         c,

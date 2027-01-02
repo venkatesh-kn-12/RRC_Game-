@@ -154,6 +154,17 @@
   padding: 0.77em;
   margin-bottom: 0.8em;
 }
+/* Clear the bridge below the race controls on the starting grid. */
+@media (orientation: landscape) and (min-height: 521px) {
+  .lights.bridgeCountdown {
+    top: 11%;
+    font-size: 0.85em;
+  }
+  .lights.bridgeCountdown.nearBridge {
+    top: auto;
+    bottom: 49%;
+  }
+}
 .lights i {
   width: clamp(25px, 3.2vw, 58px);
   aspect-ratio: 1;
@@ -198,11 +209,43 @@
   height: auto;
   display: block;
 }
+.frameMeter {
+  position: absolute;
+  right: 2vw;
+  top: calc(3vh + 7.5em);
+  background: #070b12d9;
+  color: #ebf3f8;
+  border-left: 2px solid #4ce5b2;
+  font:
+    600 clamp(11px, 0.83vw, 14px)/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  padding: 2px 9px;
+  border-radius: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.onboard .frameMeter {
+  top: calc(6vh + 5.9em);
+  right: 4vw;
+}
+@media (max-width: 880px), (max-height: 520px) {
+  .frameMeter,
+  .onboard .frameMeter {
+    top: auto;
+    bottom: calc(var(--bottom, 0px) + var(--pedal, 65px) + 12px);
+    right: 2vw;
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+}
 .debug {
   position: absolute;
   right: 2vw;
-  top: 20vh;
-  white-space: pre;
+  top: max(20vh, 145px);
+  white-space: pre-wrap;
+  max-width: min(365px, 90vw);
+  overflow-wrap: anywhere;
   font:
     13px/1.6 Consolas,
     monospace;
@@ -234,11 +277,16 @@
 }
 .visor.wet {
   background-image:
-    radial-gradient(ellipse at 10% 30%, #fff5 1%, transparent 2%),
-    radial-gradient(ellipse at 55% 80%, #9fc6da66 1%, transparent 2%);
+    radial-gradient(ellipse 3px 5px at 13% 28%, #effaff80, #a6cce519 42%, #11283c47 68%, transparent),
+    radial-gradient(ellipse 2px 3px at 64% 77%, #fff9, #ecf9ff26 48%, #2535425c 70%, transparent),
+    radial-gradient(ellipse 5px 8px at 74% 19%, #fff6, transparent 46%, #1929363b 72%, transparent),
+    radial-gradient(ellipse 1px 2px at 52% 46%, #e8f8ffac, transparent);
   background-size:
-    78px 137px,
-    99px 143px;
+    147px 231px,
+    107px 83px,
+    313px 269px,
+    61px 103px;
+  mask-image: radial-gradient(ellipse at 50% 49%, transparent 12%, #0004 39%, #000 74%);
 }
 .touch {
   display: none;
@@ -378,7 +426,9 @@
     touch-action: none;
     border: 1px solid #ffffff75;
     border-radius: 14px;
-    box-shadow: inset 0 1px 0 #ffffff20, 0 3px 10px #0003;
+    box-shadow:
+      inset 0 1px 0 #ffffff20,
+      0 3px 10px #0003;
     background: #0a0b12c9;
     font-size: 15px;
     font-weight: 800;

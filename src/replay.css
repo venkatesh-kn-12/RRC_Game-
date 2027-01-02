@@ -1,0 +1,135 @@
+.replayPanel {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  color: white;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.replayPanel.flying {
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.replayPanel.flying:active {
+  cursor: grabbing;
+}
+.replayBadge,
+.replayDock,
+.replayFly {
+  position: absolute;
+  background: #090b12ed;
+  border: 1px solid #ffffff30;
+  box-shadow: 0 6px 24px #04070e45;
+  border-radius: 0.65rem;
+}
+.replayBadge {
+  top: max(3vh, env(safe-area-inset-top));
+  left: 2vw;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-weight: 700;
+}
+.replayBadge b {
+  font-style: italic;
+  letter-spacing: 0.08em;
+  background: #ec3526;
+  padding: 0.55em 0.9em;
+}
+.replayBadge span {
+  padding: 0 1em;
+}
+.replayDock,
+.replayFly {
+  bottom: max(3vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 35rem);
+  padding: 0.6em 0.85em 0.8em;
+  box-sizing: border-box;
+  pointer-events: auto;
+  cursor: default;
+}
+.replayPanel button,
+.replayPanel select {
+  font: inherit;
+  font-weight: 650;
+  min-width: 0;
+  width: auto;
+  height: 2.5em;
+  padding: 0 0.65em;
+  border: 1px solid #ffffff23;
+  border-radius: 0.38rem;
+  background: #232733;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.replayPanel .replayPlay {
+  background: #e72d21;
+}
+.replayPanel button:hover,
+.replayPanel select:hover {
+  border-color: #ffffffab;
+}
+.replayRow,
+.replayScrub,
+.replayFly > div {
+  display: flex;
+  gap: 0.42em;
+  align-items: center;
+}
+.replayScrub {
+  margin-bottom: 0.45em;
+  font-size: 0.86em;
+  color: #c6d1df;
+}
+.replayScrub input {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0.6em;
+  accent-color: #ff493a;
+  cursor: pointer;
+}
+.replayRow > *,
+.replayFly button {
+  flex-grow: 1;
+}
+.replayFly {
+  bottom: calc(max(3vh, env(safe-area-inset-bottom)) + 7em);
+}
+.replayFly small {
+  display: block;
+  margin-bottom: 0.5em;
+}
+@media (max-width: 560px), (max-height: 440px) {
+  .replayPanel {
+    font-size: 12px;
+  }
+  .replayDock,
+  .replayFly {
+    padding: 0.5em;
+  }
+  .replayPanel button,
+  .replayPanel select {
+    padding: 0 0.35em;
+    height: 2.8em;
+  }
+  .replayRow,
+  .replayFly > div {
+    gap: 0.24em;
+  }
+  .replayFly {
+    bottom: calc(max(3vh, env(safe-area-inset-bottom)) + 6.8em);
+  }
+}
+@media (max-width: 355px) {
+  .replayRow {
+    flex-wrap: wrap;
+  }
+  .replayFly {
+    bottom: calc(max(3vh, env(safe-area-inset-bottom)) + 10em);
+  }
+}

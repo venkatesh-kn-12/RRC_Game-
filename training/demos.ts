@@ -28,7 +28,7 @@ for (let i = 0; examples.length < +count && i < 200; i++) {
     x = r.obs;
     if (r.done) break;
   }
-  if (!c.damage) examples.push(...chunk);
+  if (!c.hadContact) examples.push(...chunk);
 }
 writeFileSync(
   name,

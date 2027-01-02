@@ -1,6 +1,9 @@
+import { frameTargets } from "./pacing";
+import { levels, choices, level, filesFor, packBytes, type Level } from "./graphics";
 import { icon, display, helmet } from "./icons";
 import { fullscreenButton, toggleFullscreen } from "./fullscreen";
 import { roomCode } from "../shared/hosting";
+import { raceCapacity } from "../shared/grid";
 import {
   config as cfg,
   modes,
@@ -75,6 +78,14 @@ export function field(
           : `<input type="text" ${target} maxlength="16" value="${esc(v)}">`;
   return `<label class="field"><span>${name}${hint ? "<small>" + hint + "</small>" : ""}</span>${input}</label>`;
 }
+function blurHint() {
+  if (cfg.lowMotion) return "Paused while Reduced motion is on in Settings.";
+  if (cfg.weather === "Rain") return "Paused in Rain. Choose Clear, Sunset or Night.";
+  return "Blurs nearby road textures as you gain speed.";
+}
+function motionBlurField() {
+  return field("motionBlur", "Motion blur", undefined, blurHint());
+}
 function setup() {
   popup(
     "Race Setup",
@@ -82,12 +93,27 @@ function setup() {
       "track",
       "Circuit",
       tracks.map((t) => t.name),
+      "Look above the start straight for the lights and race clock.",
     ) +
+      motionBlurField() +
       (mode === 1
         ? ""
         : field("laps", "Laps", [1, 12, 1]) +
-          field("bots", "AI drivers", [0, mode === 2 ? 12 : 19, 1]) +
+          field(
+            "bots",
+            "AI drivers",
+            [0, raceCapacity - 1, 1],
+            mode === 2
+              ? "Friends take priority over AI drivers."
+              : "Up to eight cars including yours.",
+          ) +
           field("difficulty", "AI pace", ["Easy", "Normal", "Hard"])) +
+      field(
+        "jolt",
+        "Jolt collisions",
+        undefined,
+        "Experimental. Leave off for classic collisions.",
+      ) +
       field("setup.brakeHelp", "Brake help") +
       field("weather", "Conditions", ["Clear", "Sunset", "Night", "Rain"]) +
       field("camera", "Starting view", ["Chase", "Driver", "Top"]) +
@@ -101,6 +127,7 @@ function setup() {
       btn("close", "Done", "primary") +
       "</div>",
   );
+  refreshGraphics();
 }
 function tuning() {
   popup(
@@ -154,10 +181,78 @@ function tuning() {
       "</div>",
   );
 }
+function raceDownload(tier: Level) {
+  const boards = tracks[cfg.track].venue?.name === "Spielberg";
+  const files = filesFor(tier, boards, cfg.weather !== "Rain", false, true, cfg.ceremony || cfg.intro);
+  return (packBytes(files) / 1e6).toFixed(2) + " MB";
+}
+function refreshGraphics() {
+  const blur = modal.querySelector('[data-key="motionBlur"]')?.closest("label")?.querySelector("small");
+  if (blur) blur.textContent = blurHint();
+  const advanced = modal.querySelector<HTMLElement>(".advancedGraphics");
+  const note = modal.querySelector<HTMLElement>(".gpuNote");
+  if (!advanced || !note) return;
+  advanced.hidden = cfg.quality !== "Custom";
+  const slow =
+    cfg.quality === "Ultra" ||
+    cfg.quality === "High" ||
+    (cfg.quality === "Custom" &&
+      (cfg.resolution > 100 ||
+        cfg.shadows ||
+        cfg.rays ||
+        cfg.bloom ||
+        cfg.textures === "Ultra"));
+  note.classList.toggle("warn", slow);
+  note.textContent = slow
+    ? "This choice may run slowly on integrated graphics or phones. Your selection stays active."
+    : "Auto tests this device before loading art. Texture and model changes wait for the next race.";
+  if (cfg.quality === "Custom")
+    note.textContent += " Circuit art · " + raceDownload(level(cfg.textures));
+}
 function settings() {
   popup(
     "Settings",
-    field("volume", "Master volume", [0, 100, 1]) +
+    field(
+      "quality",
+      "Graphics",
+      choices,
+      "Low and Medium target 60 FPS. High targets 120 FPS on gaming laptops (untested).",
+    ) +
+      '<div class="gpuNote" role="status"></div>' +
+      '<div class="advancedGraphics" hidden>' +
+      field("resolution", "Render resolution (%)", [50, 200, 5]) +
+      field("textures", "Textures and model detail", [...levels]) +
+      field("shadows", "Dynamic shadows") +
+      field("reflections", "Car reflections") +
+      field("vegetation", "Distant vegetation") +
+      field("particles", "Particles") +
+      field("bloom", "Bloom") +
+      field("rays", "God rays") +
+      field("haze", "Heat haze") +
+      "</div>" +
+      motionBlurField() +
+      field(
+        "frameTarget",
+        "FPS limit",
+        frameTargets,
+        "Limited by display refresh",
+      ) +
+      field("meter", "FPS and frame time") +
+      '<details class="packSizes"><summary>Graphics downloads</summary>' +
+      levels
+        .map(
+          (t) =>
+            '<div class="row"><span>' +
+            t +
+            "</span><b>" +
+            raceDownload(t) +
+            "</b></div>",
+        )
+        .join("") +
+      "<small>" + esc(tracks[cfg.track].name) + " · " + esc(cfg.weather) +
+      " · Full grid. Model and environment files before transfer compression. Shared app files are separate.</small></details>" +
+      '<a class="secondary testLink" href="/?benchmark">Run device benchmark</a>' +
+      field("volume", "Master volume", [0, 100, 1]) +
       field("music", "Music", [0, 100, 1]) +
       field("engine", "Engine", [0, 100, 1]) +
       field("effects", "Effects", [0, 100, 1]) +
@@ -165,22 +260,27 @@ function settings() {
       field("quiet", "Reduced audio") +
       field("density", "Crowd density", [0, 100, 5]) +
       field("flashes", "Camera flashes and flares") +
-      field("quality", "Graphics", ["Low", "Medium", "High"]) +
-      field("auto", "Auto quality") +
       field("lowMotion", "Reduced motion") +
       field("stable", "Stable horizon") +
       field("contrast", "Colour-safe sectors") +
       field("captions", "Sound captions") +
+      '<details class="packSizes"><summary>Chase camera</summary>' +
+      field("chaseDistance", "Distance (m)", [4.8, 10, 0.1]) +
+      field("chaseHeight", "Height (m)", [1.3, 4.2, 0.1]) +
+      field("chaseFov", "Vertical FOV (°)", [38, 75, 1], "Widens by up to 6° at speed.") +
+      field("chaseShake", "Shake (%)", [0, 100, 5], "Set to 0 for no vibration. Reduced motion disables all chase effects.") +
+      "</details>" +
       field("height", "Top view height", [20, 85, 1]) +
       field("eye", "Eye height (cm)", [-6, 12, 1]) +
       field("fov", "Horizontal FOV", [35, 120, 1]) +
       '<div class="actions">' +
-      '<a class="secondary" href="/?benchmark">Benchmark</a><a class="secondary" href="/controllers.html">Test devices</a>' +
+      '<a class="secondary" href="/controllers.html">Test controls</a>' +
       btn("fov", "Calibrate FOV") +
       btn("controls", "Controls") +
       btn("close", "Done", "primary") +
       "</div>",
   );
+  refreshGraphics();
 }
 function controls() {
   popup(
@@ -283,7 +383,7 @@ function garage() {
     header() +
     '<section class="page" style="pointer-events:none"><div class="garage panel" style="pointer-events:auto"><div class="row"><h2>Garage</h2>' +
     btn("tune", "Setup") +
-    "</div><p>Select a team and livery.</p>" +
+    "</div><p>Car #12 · Select a team and livery.</p>" +
     teams
       .map(([name, c, b], i) =>
         btn(
@@ -300,7 +400,7 @@ function garage() {
       )
       .join("") +
     `<label class="field">Body paint<input type="color" id="paint" value="${cfg.color || teams[cfg.team][1]}"></label><div class="actions">${btn("Race", "Use car", "primary")}</div>
-    <p class="modelCredit">Model <a href="https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383" target="_blank" rel="noopener noreferrer">“2026 Redbull RB22”</a> by Dave Love (@Tyler_Dave), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, modified.</p>
+    <p class="modelCredit">Model <a href="https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383" target="_blank" rel="noopener noreferrer">“2026 Redbull RB22”</a> by Dave Love (@Tyler_Dave), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, modified.<br>Visual reference only · <a href="https://sketchfab.com/3d-models/f1-ferrari-sf26-019a291542eb4a91a01772429fbb847d" target="_blank" rel="noopener noreferrer">F1-Ferrari SF26</a> by <a href="https://sketchfab.com/heynic" target="_blank" rel="noopener noreferrer">vecarz</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>).</p>
     </div><div class="garageHelp">Drag to rotate · Scroll to zoom</div></section>`;
 }
 let generation = 0;
@@ -457,10 +557,10 @@ export async function go(action: string) {
     logo +
     '<span class="tiny">Preparing ' +
     (page === "Garage" ? "garage" : esc(tracks[cfg.track].name)) +
-    "</span></div>";
+    '</span><div class="assetStatus"><progress max="1"></progress><span>Preparing graphics…</span></div></div>';
   try {
-    const start = await (await import("./race")).prepareRace();
-    if (g !== generation) return;
+    const start = await (await import("./race")).prepareRace(page);
+    if (g !== generation) return start.cancel();
     if (page === "Garage") garage();
     cleanup = start(page, mode);
   } catch (e) {
@@ -485,6 +585,7 @@ document.addEventListener("input", (e) => {
           : el.value;
   } else return;
   if (el.type === "range") el.nextElementSibling!.textContent = el.value;
+  refreshGraphics();
   style();
   save();
   audio.volume();

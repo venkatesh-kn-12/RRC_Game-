@@ -52,7 +52,7 @@ const server = createServer(async (req, res) => {
       Vary: "Accept-Encoding",
       ...(encoded ? { "Content-Encoding": "gzip" } : {}),
       "Cache-Control": file.startsWith("assets/")
-        ? "max-age=86400"
+        ? "public, max-age=31536000, immutable"
         : "no-cache",
     });
     res.end(data);

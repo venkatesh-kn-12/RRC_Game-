@@ -8,7 +8,7 @@
 
 ### Deploy one service on Render
 
-1. Put the tested revision, including `public/models/rb22.bin`, the ONNX files, `shared/`, `Dockerfile` and `render.yaml`, on the GitHub branch you intend to deploy. Do not include .env files, raw FBX files or captures.
+1. Put the tested revision, including the packed runtime files in `assets/`, the ONNX files in `public/models/`, `shared/`, `Dockerfile` and `render.yaml`, on the GitHub branch you intend to deploy. Keep .env files, private art sources and captures local.
 2. In Render choose **New → Blueprint** and connect the repository and branch. Review [render.yaml](../render.yaml) before applying it. It selects a single Free Docker web service in Singapore. Change the name if taken, or the region if your players are closer to another location. The initial deploy uses the final game stage of the Dockerfile.
 3. Open the assigned HTTPS address. Check that `/health` returns `{"ok":true}`. Use the website address without a port. [Render handles HTTPS and secure WebSockets on the same port](https://render.com/docs/websocket).
 4. Share the site with friends. Select **Multiplayer → Enter Lobby → Create room**. Use **Copy code** or **Copy invite**. A guest can paste the code into **Multiplayer**, or follow the link and select **Join room**. All drivers ready up after the host chooses settings. The host presses **Start race**.

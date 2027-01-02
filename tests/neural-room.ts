@@ -51,6 +51,7 @@ try {
         stage++;
         console.log("240 Hz room time", r.self.laps[0]);
         assert.equal(r.self.damage, 0);
+        assert.equal(r.self.hadContact, false);
         const reader = new WebSocket(url);
         reader.on("open", () =>
           reader.send(JSON.stringify({ cmd: "board", track: 9 })),

@@ -33,6 +33,7 @@ export function hud(
  </div>
  <div class="lights"></div><div class="cap"></div>
  <div class="panel lab" hidden><div class="row"><h3>Physics Lab</h3>${tool("lab", "close", "Close lab")}</div><canvas width="660" height="540"></canvas><div id="values"></div><div class="actions">${btn("auto", "Toggle auto drive")}${btn("Race", "Exit")}</div></div>
+ <div class="frameMeter" ${config.meter ? "" : "hidden"}>— FPS &nbsp; — ms</div>
  <div class="hudBox debug" hidden></div><section class="result panel" hidden></section></section>`;
   const $ = (cls: string) => app.querySelector<HTMLElement>("." + cls)!;
   for (const b of app.querySelectorAll<HTMLElement>("[data-go]"))
@@ -51,6 +52,22 @@ export function hud(
   );
   const X = (x: number) => 30 + (x - minX) * scale,
     Y = (z: number) => 30 + (z - minZ) * scale;
+  // The circuit never moves. Rasterise it once and redraw just the dots.
+  const outline = document.createElement("canvas");
+  outline.width = 550;
+  outline.height = 360;
+  const pen = outline.getContext("2d")!;
+  pen.beginPath();
+  xs.forEach((x, i) => {
+    pen.lineTo(X(x), Y(zs[i]));
+  });
+  pen.closePath();
+  pen.strokeStyle = "#080811b8";
+  pen.lineWidth = 19;
+  pen.stroke();
+  pen.lineWidth = 9;
+  pen.strokeStyle = "#fff";
+  pen.stroke();
   const history: number[][] = [];
   function graph() {
     const ctx = app
@@ -159,24 +176,25 @@ export function hud(
         )
         .join("");
     const parts = t.data.checkpoints.length + 1;
-    $("lap").innerHTML =
-      `<div class="row"><strong>LAP ${Math.min(me.lap + 1, laps)}/${laps}</strong><b>${formatTime((me.tick - me.lapStart) / hz)}</b></div><small>Best &nbsp; ${me.laps.length ? formatTime(Math.min(...me.laps)) : "–:––.–––"}</small><div class="sectors">${Array.from(
-        { length: parts },
-        (_, i) => {
-          const s = me.splits[me.lap * parts + i],
-            best = Math.min(...me.splits.filter((_, j) => j % parts === i));
-          const color = !s
-            ? ""
-            : s === best
-              ? "#be6afd"
-              : s <= 1.02 * best
-                ? config.contrast
-                  ? "#6ecaff"
-                  : "#44dc89"
-                : "#ffce46";
-          return '<i style="background:' + color + '"></i>';
-        },
-      ).join("")}</div>`;
+    if (view !== 1)
+      $("lap").innerHTML =
+        `<div class="row"><strong>LAP ${Math.min(me.lap + 1, laps)}/${laps}</strong><b>${formatTime((me.tick - me.lapStart) / hz)}</b></div><small>Best &nbsp; ${me.laps.length ? formatTime(Math.min(...me.laps)) : "–:––.–––"}</small><div class="sectors">${Array.from(
+          { length: parts },
+          (_, i) => {
+            const s = me.splits[me.lap * parts + i],
+              best = Math.min(...me.splits.filter((_, j) => j % parts === i));
+            const color = !s
+              ? ""
+              : s === best
+                ? "#be6afd"
+                : s <= 1.02 * best
+                  ? config.contrast
+                    ? "#6ecaff"
+                    : "#44dc89"
+                  : "#ffce46";
+            return '<i style="background:' + color + '"></i>';
+          },
+        ).join("")}</div>`;
     const temp = me.wheels.reduce((p, w) => p + w.temp, 0) / 4,
       wear = Math.max(...me.wheels.map((w) => w.wear));
     const bar = (p: number, col: string) =>
@@ -190,17 +208,8 @@ export function hud(
  <div class="row"><small>GAS</small><div style="flex:1">${bar(me.gas, config.contrast ? "#6ecaff" : "#36dd98")}</div><small>BRK</small><div style="flex:1">${bar(me.brake, "#ff433a")}</div></div>
  <div class="steer"><i style="left:${45 + me.steer * 80}%"></i></div><div class="row"><small>${Math.round(temp)}°C · ${Math.round(wear * 100)}% wear</small><small>${auto ? "AUTO" : ["Chase", "Driver", "Top"][view]}</small></div>`;
     ctx.clearRect(0, 0, 550, 360);
-    ctx.beginPath();
-    xs.forEach((x, i) => {
-      ctx.lineTo(X(x), Y(zs[i]));
-    });
-    ctx.closePath();
-    ctx.strokeStyle = "#080811b8";
-    ctx.lineWidth = 19;
-    ctx.stroke();
-    ctx.lineWidth = 9;
+    ctx.drawImage(outline, 0, 0);
     ctx.strokeStyle = "#fff";
-    ctx.stroke();
     for (const c of [...cars.filter((c) => c !== me), me]) {
       ctx.beginPath();
       ctx.arc(

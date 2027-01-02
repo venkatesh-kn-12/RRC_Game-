@@ -1,12 +1,22 @@
 import { setting, scenery } from "./scenery";
 import * as T from "three";
+import { defaultGraphics, seeded, type Graphics } from "./graphics";
 import { V, flat, box, mesh, paint, texture, rod, batch, decal } from "./model";
 import { barrierOffset, clamp, type Circuit } from "../sim/tracks";
 import { config } from "./state";
-export function lights(scene: T.Scene, t: Circuit) {
+import { brakingSection, rubberRoad, rolledKerbs } from "./spielberg";
+import { placeGrandstand, type Grandstand } from "./grandstand";
+import { placeKit, planCircuit } from "./circuitKit";
+import { type Daylight, summerSurface } from "./daylight";
+import { fitGantry, type Gantry } from "./gantry";
+import { backlight, eveningSun } from "./sunset";
+import { type Bank, floodlights, lampIndices, lampMaterial, lightStrip } from "./night";
+import { rainWeather } from "./rain";
+import { cloudCover } from "./rainSurface";
+export function lights(scene: T.Scene, t: Circuit, day?: Daylight) {
   const night = config.weather === "Night",
     sunset = config.weather === "Sunset",
-    wet = config.weather === "Rain";
+    wet = t.data.surface === "wet";
   const sky = night
     ? "#101727"
     : wet
@@ -38,7 +48,9 @@ export function lights(scene: T.Scene, t: Circuit) {
       },
       vertexShader:
         "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `uniform sampler2D panorama;uniform vec3 sky,top;varying vec3 v;void main(){vec3 d=normalize(v);float sun=pow(max(0.,dot(d,normalize(vec3(1.,.27,-.48)))),45.);gl_FragColor=vec4(mix(sky,top,smoothstep(-.04,.55,d.y))+vec3(1.,.83,.59)*sun*${night || wet ? "0." : "1.3"},1.);
+      fragmentShader: `${wet ? cloudCover : ""}
+ uniform sampler2D panorama;uniform vec3 sky,top;varying vec3 v;void main(){vec3 d=normalize(v);float sun=pow(max(0.,dot(d,normalize(vec3(1.,.27,-.48)))),45.);gl_FragColor=vec4(mix(sky,top,smoothstep(-.04,.55,d.y))+vec3(1.,.83,.59)*sun*${night || wet ? "0." : "1.3"},1.);
+ ${wet ? "gl_FragColor.rgb=stormSky(d);" : ""}
  vec2 uv=vec2(atan(d.z,d.x)/3.14159265+1.0,0.345+0.92*d.y);
  vec3 mountains=texture2D(panorama,uv).rgb;
  gl_FragColor.rgb = mix(gl_FragColor.rgb, mountains * ${night ? "vec3(.06,.08,.14)" : sunset ? "vec3(1.4,.73,.45)" : wet ? "vec3(.52,.55,.58)" : "vec3(1.0)"}, (1.0-smoothstep(.48,.72,d.y))*${!alpine ? "0." : night ? ".65" : wet ? ".72" : "1."});
@@ -46,6 +58,8 @@ export function lights(scene: T.Scene, t: Circuit) {
  }`,
     }),
   );
+  // Shade the panorama only through gaps in the opaque track and bodywork.
+  skyMesh.renderOrder = 1;
   scene.fog = new T.FogExp2(sky, night ? 0.0028 : wet ? 0.0036 : 0.00165);
   const hemi = new T.HemisphereLight(0xfafaff, 0x9098aa, night ? 0.98 : 1.42);
   const key = new T.DirectionalLight(
@@ -53,8 +67,35 @@ export function lights(scene: T.Scene, t: Circuit) {
     night ? 0.42 : wet ? 1 : 2.35,
   );
   key.position.set(130, 150, -65);
+  if (wet) {
+    hemi.color.set(0xd3e5f6);
+    hemi.groundColor.set(0x74818d);
+    hemi.intensity = 1.76;
+    key.color.set(0xe6f3ff);
+    key.intensity = 0.76;
+    scene.fog.color.set(0xa8b7c4);
+    scene.fog.density = 0.0051;
+  }
+  if (day?.night) {
+    hemi.color.set(0xabbde5);
+    hemi.groundColor.set(0x6578a4);
+    hemi.intensity = 1.52;
+    key.color.set(0xe2efff);
+    key.intensity = 1.64;
+    scene.fog.color.set(0x18213c);
+    scene.fog.density = 0.0034;
+  }
+  if (day?.sunset) {
+    key.position.copy(eveningSun).multiplyScalar(200);
+    key.color.set(0xffb46b);
+    key.intensity = 3.55;
+    hemi.color.set(0xffebee);
+    hemi.groundColor.set(0x9c8a99);
+    scene.fog.color.set(0xed9a73);
+    scene.fog.density = 0.0021;
+  }
   scene.add(key, hemi);
-  return skyMesh;
+  return skyMesh as T.Mesh<T.SphereGeometry, T.ShaderMaterial>;
 }
 export function studio(scene: T.Scene) {
   scene.background = new T.Color("#15181e");
@@ -100,20 +141,23 @@ export function studio(scene: T.Scene) {
   }
   batch(room);
 }
-function seeded() {
-  let n = 7913;
-  return () => {
-    n = (Math.imul(1664525, n) + 1013904223) >>> 0;
-    return n / 4294967296;
-  };
-}
 export function rise(t: Circuit, s: number) {
   return t.elevation(s);
 }
 export const slope = (t: Circuit, s: number) =>
   Math.atan((rise(t, s + 2) - rise(t, s - 2)) / 4);
-export function buildTrack(scene: T.Scene, t: Circuit) {
-  const rng = seeded(),
+export function buildTrack(
+  scene: T.Scene,
+  t: Circuit,
+  day?: Daylight,
+  gfx: Graphics = defaultGraphics,
+  panorama?: T.Texture,
+  trackArt?: Grandstand,
+  gantry?: Gantry,
+) {
+  const scan =
+    day && (!day.plan.preview || day.plan.forced >= 2) ? day : undefined;
+  const rng = seeded(7913),
     n = t.path.length,
     W = t.data.width / 2,
     night = config.weather === "Night",
@@ -121,8 +165,16 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
   const set = new T.Group();
   scene.add(set);
   const { city, desert, alpine } = setting(t);
-  const grass = paint(
-    desert ? "#cfb184" : city ? "#56565a" : night ? "#243330" : "#4a5a31",
+  const plan = planCircuit(t);
+  const compact = !gfx.high;
+  // Matte surroundings use diffuse lighting on small buffers. Keep the
+  // car's full-resolution materials and environment response.
+  const matte = (color: string, metal = 0.25, roughness = 0.42) =>
+    compact
+      ? new T.MeshLambertMaterial({ color })
+      : paint(color, metal, roughness);
+  const grass = matte(
+    night && !desert && !city ? "#243330" : new T.Color(plan.style.ground).getStyle(),
     0,
     0.9,
   );
@@ -152,18 +204,20 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
     }
   });
   asphalt.wrapT = T.RepeatWrapping;
-  const road = new T.MeshStandardMaterial({
-    map: asphalt,
-    roughness: wet ? 0.18 : 0.89,
-    metalness: wet ? 0.3 : 0.04,
-    side: T.DoubleSide,
-  });
+  const road = scan
+    ? summerSurface(scan, false, false)
+    : new T.MeshStandardMaterial({
+        map: asphalt,
+        roughness: 0.89,
+        metalness: wet ? 0 : 0.04,
+        side: T.DoubleSide,
+      });
   const white = flat("#f1eee6"),
     red = flat("#dc342a"),
-    dark = paint("#30343e"),
-    concrete = paint("#929699"),
-    gravel = paint("#ad946f", 0),
-    cyan = paint("#0e9892");
+    dark = matte("#30343e"),
+    concrete = matte("#929699"),
+    gravel = matte("#ad946f", 0),
+    cyan = matte("#0e9892");
   const ribbon = (
     lo: number,
     hi: number,
@@ -172,6 +226,7 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
     m: T.Material,
     step = 1,
     start = 0,
+    parent = set,
   ) => {
     const pos: number[] = [],
       uv: number[] = [],
@@ -198,9 +253,38 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
     geom.setIndex(idx);
     geom.computeVertexNormals();
     m.side = T.DoubleSide;
-    mesh(set, geom, m);
+    mesh(parent, geom, m);
   };
-  ribbon(-W, W, 0, 0, road);
+  const braking = brakingSection(t);
+  const poleIndices = day?.night ? lampIndices(n) : [];
+  const poles = new Set(poleIndices);
+  const banks: Bank[] = [];
+  let bankIndex = 0;
+  const basicEdges = scan?.plan.high ? new T.Group() : set;
+  let updateSurface: ((detail: boolean) => void) | undefined;
+  if (scan || braking) {
+    road.vertexColors = true;
+    // Retain indices on the long surface strips, outside the static batch.
+    const surface = rubberRoad(t, braking?.turn, !!scan);
+    if (scan?.night) lightStrip(surface, t, poleIndices, false);
+    const strip = mesh(scene, surface, road);
+    if (scan?.plan.high) {
+      scene.add(basicEdges);
+      const fine = summerSurface(scan);
+      const kerbs = rolledKerbs(t);
+      if (scan.night) lightStrip(kerbs, t, poleIndices, true);
+      const rolled = mesh(scene, kerbs, summerSurface(scan, true));
+      // Do not submit both variants, including in the mirror or depth pass.
+      // Both road materials share the same scanned colour map and mesh.
+      scan.variants.push(road, fine);
+      updateSurface = (enabled) => {
+        strip.material = enabled ? fine : road;
+        basicEdges.visible = !enabled;
+        rolled.visible = enabled;
+      };
+      updateSurface(false);
+    }
+  } else ribbon(-W, W, 0, 0, road);
   const meshFence = texture(128, 128, (c) => {
     c.strokeStyle = "#4a5058";
     c.lineWidth = 2;
@@ -216,13 +300,22 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
   meshFence.wrapT = T.RepeatWrapping;
   const fence = new T.MeshBasicMaterial({
     map: meshFence,
-    alphaTest: 0.23,
+    // Keep mip-filtered coverage on distant wire instead of a binary cutout.
+    depthWrite: false,
     transparent: true,
   });
   const line = new T.Group(),
     ad = decal("APEXLAB", "#161920"),
-    ad2 = decal("///  27", "#ce1c13");
+    ad2 = decal("›  ›  ›", "#ce1c13");
   const lights = flat("#fffdf1");
+  const panels = day?.night ? lampMaterial() : lights;
+  if (day?.night) {
+    lights.color.set(0xffd5ac);
+    white.color.set(0xbccaea);
+    red.color.set(0xde2431);
+    concrete.color.set(0x727b94);
+    fence.color.set(0x7887ac);
+  }
   // One circuit-wide mesh keeps every post in the draw even when most of
   // the track is behind the camera. Let Three.js cull each section instead.
   const sectionSize = 128;
@@ -247,8 +340,8 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
       ribbon(d + side * 3, d + side * 6.95, -0.045, -0.045, gravel);
     }
     ribbon(d - 0.17 * side, d, 0.012, 0.012, white);
-    ribbon(d, d + t.data.kerb * side, 0.016, 0.029, red, 2, 0);
-    ribbon(d, d + t.data.kerb * side, 0.016, 0.029, white, 2, 1);
+    ribbon(d, d + t.data.kerb * side, 0.016, 0.029, red, 2, 0, basicEdges);
+    ribbon(d, d + t.data.kerb * side, 0.016, 0.029, white, 2, 1, basicEdges);
     ribbon(
       d + t.data.kerb * side,
       d + (t.data.kerb + 0.63) * side,
@@ -280,15 +373,25 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
         sign.rotation.x = -slope(t, (i + 1) * t.spacing);
         sign.rotation.y = -s.yaw + (side > 0 ? Math.PI : 0);
       }
-      if (i % 12 === 0) {
+      if (day?.night ? poles.has(i) : i % 12 === 0) {
         const p = t.at(i * t.spacing, d + side * (wall + 0.4));
         box(section, dark, p.x, 5 + y, p.z, 0.155, 10, 0.155);
-        box(set, lights, p.x, 10 + y, p.z, 2.4, 0.74, 0.57).rotation.y = -p.yaw;
+        const panel = box(set, panels, p.x, 10 + y, p.z, 2.4, 0.74, 0.57);
+        panel.rotation.y = -p.yaw;
+        if (day?.night) {
+          if (side < 0) banks.push({s: i * t.spacing, left: panel.position, right: new V()});
+          else banks[bankIndex++].right = panel.position;
+        }
       }
     }
   }
   posts.forEach(batch);
-  set.add(...posts);
+  const updateLights = day?.night
+    ? floodlights(scene, banks, t.length, gfx.high)
+    : undefined;
+  const mirrorDetails = new T.Group();
+  mirrorDetails.add(...posts);
+  set.add(mirrorDetails);
   // A simple outside-inside-outside line, sampled ahead of the car.
   const guide = [flat("#31e1ab"), flat("#ffb921"), flat("#ff432d")];
   for (const m of guide) {
@@ -350,110 +453,29 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
       box(mark, white, 2, 0.015, s * 1.5, 2, 0.005, 0.09);
     batch(mark);
   }
-  for (const s of [-1, 1]) box(start, dark, 22, 3, s * (W + 3), 0.7, 6, 0.7);
-  box(start, dark, 22, 6, 0, 1.12, 1.72, 2 * W + 7);
-  for (const s of [-1, 1]) {
-    const logo = mesh(
-      start,
-      new T.PlaneGeometry(6.5, 1.53),
-      ad,
-      21.4,
-      6,
-      s * 5.8,
-    );
-    logo.rotation.y = -Math.PI / 2;
+  if (gantry) {
+    fitGantry(gantry.root, t, plan);
+    start.add(gantry.root);
+  } else {
+    for (const s of [-1, 1]) box(start, dark, 22, 3, s * (W + 3), 0.7, 6, 0.7);
+    box(start, dark, 22, 6, 0, 1.12, 1.72, 2 * W + 7);
+    for (const s of [-1, 1]) {
+      const logo = mesh(start, new T.PlaneGeometry(6.5, 1.53), ad, 21.4, 6, s * 5.8);
+      logo.rotation.y = -Math.PI / 2;
+    }
   }
-  const signals = Array.from({ length: 5 }, (_, i) => {
+  const signals = gantry?.signals ?? Array.from({ length: 5 }, (_, i) => {
     const m = flat("#400907");
     rod(start, m, [21.32, 6, i - 2], [21.43, 6, i - 2], 0.365, 0.365, 24);
     return m;
   });
-  // Seating tiers and a single instanced spectator mesh, with vertex animation.
-  const stands = new T.Group();
-  start.add(stands);
-  if (t.data.name === "Monaco") stands.scale.x = 0.45;
-  if (t.data.name === "Zandvoort") stands.scale.z = 0.77;
-  const count = config.quality === "Low" ? 800 : 3200;
-  const faces = paint("#ffffff", 0);
-  const cheer = { value: 0 },
-    pulse = { value: 0 },
-    wave = { value: 0 };
-  faces.onBeforeCompile = (s) => {
-    s.uniforms.cheer = cheer;
-    s.uniforms.pulse = pulse;
-    s.uniforms.wave = wave;
-    s.vertexShader =
-      "uniform float cheer,pulse,wave;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\n float column=instanceMatrix[3].x; float phase=mix(column*8.,column*.075,wave); transformed.y+=pulse*(.6+.5*sin(cheer+phase)); transformed.x+=smoothstep(.28,.56,position.y)*pulse*.4*sin(phase+cheer*.65);",
-      );
-  };
-  const unit = new T.Group(),
-    person = paint("#ffffff");
-  box(unit, person, 0, 0, 0, 0.42, 0.67, 0.29);
-  // Keep the full grandstand. At race distance the limb caps cost more
-  // triangles than the visible silhouette of the spectators.
-  const high = config.quality === "High";
-  rod(
-    unit,
-    person,
-    [0, 0.32, 0],
-    [0, 0.62, 0],
-    0.16,
-    0.13,
-    high ? 6 : 4,
-    !high,
-  );
-  for (const s of [-1, 1])
-    rod(
-      unit,
-      person,
-      [s * 0.14, 0.22, 0],
-      [s * 0.315, 0.56, 0.1],
-      0.06,
-      0.06,
-      high ? 8 : 3,
-      !high,
-    );
-  batch(unit);
-  const crowd = new T.InstancedMesh(
-    (unit.children[0] as T.Mesh).geometry,
-    faces,
-    count,
-  );
   const matrix = new T.Matrix4();
-  for (let i = 0; i < count; i++) {
-    const row = i % 16,
-      col = Math.floor(i / 16);
-    matrix.makeTranslation(
-      -92 + ((col * 73) % (count / 16)) * (3040 / count),
-      0.88 + row * 0.47,
-      -W - 9 - row * 0.94,
-    );
-    crowd.setMatrixAt(i, matrix);
-    crowd.setColorAt(
-      i,
-      new T.Color(
-        ["#c02d27", "#15466c", "#ebedef", "#303136", "#6e8098", "#f4b329"][
-          Math.floor(rng() * 6)
-        ],
-      ),
-    );
-  }
-  stands.add(crowd);
-  for (let r = 0; r < 16; r++)
-    box(stands, concrete, 2, 0.18 + r * 0.47, -W - 9 - r * 0.94, 196, 0.55, 1);
-  box(stands, dark, 2, 11, -W - 17, 196, 0.36, 20).rotation.x = 0.095;
-  for (let i = -94; i < 100; i += 12)
-    box(stands, dark, i, 5, -W - 23, 0.39, 12, 0.48);
-  for (let i = -85; i < 100; i += 20) {
-    box(stands, concrete, i, 3, W + 16, 19.94, 6, 13);
-    box(stands, dark, i, 4.35, W + 9.4, 19.8, 2, 0.24);
-    box(stands, ad2, i, 2.89, W + 9.23, 19.72, 0.36, 0.22);
-    box(stands, lights, i, 5.59, W + 9.16, 19.76, 0.14, 0.16);
-  }
-  batch(stands);
+  const section = trackArt && plan.stand.count
+    ? placeGrandstand(start, trackArt, plan) : undefined;
+  if (trackArt) placeKit(start, trackArt.kit, plan, gfx.tier);
+  // Preserve the procedural tree sequence when replacing the old seats.
+  const oldSeats = gfx.tier === "Low" ? 640 : gfx.tier === "Medium" ? 1280 : 3200;
+  for (let i = 0; i < oldSeats; i++) rng();
   batch(start);
   for (const side of [-1, 1])
     for (let i = 0; i < n; i += 30) {
@@ -508,13 +530,32 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
       matrix.makeRotationY(rng() * Math.PI);
       matrix.scale(new V(h * 0.55, h, 1));
       matrix.setPosition(p.x, h * 0.492, p.z);
+      const dx = p.x - origin.x, dz = p.z - origin.z;
+      if (Math.abs(dx * Math.cos(origin.yaw) + dz * Math.sin(origin.yaw)) < 120 &&
+          Math.abs(dz * Math.cos(origin.yaw) - dx * Math.sin(origin.yaw)) < 49)
+        matrix.makeScale(0, 0, 0);
     }
     trees.setMatrixAt(i, matrix);
   }
   trees.count = desert ? 0 : city ? 115 : alpine ? 2000 : 1130;
+  if (day?.night) trees.material.color.set(0x475978);
+  const treeRange = { value: 2800 };
+  const transmission = day?.sunset && day.plan.transmission;
+  trees.material.customProgramCacheKey = () => transmission ? "fir-sunset-" + gfx.tier : "fir";
+  trees.material.onBeforeCompile = (shader) => {
+    shader.uniforms.treeRange = treeRange;
+    shader.vertexShader =
+      "uniform float treeRange;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        if (-mvPosition.z>treeRange) gl_Position=vec4(2.,2.,2.,1.);`,
+      );
+    if (transmission) backlight(shader, gfx.high ? day.forest : undefined);
+  };
   scene.add(trees);
   // continuous ridgelines
-  if (night && alpine)
+  if (night && alpine && !day?.night)
     for (let j = 0; j < 3; j++) {
       const geo = new T.CylinderGeometry(
           1100 + j * 175,
@@ -539,126 +580,49 @@ export function buildTrack(scene: T.Scene, t: Circuit) {
       mat.side = T.DoubleSide;
       mesh(set, geo, mat);
     }
-  const updateScenery = scenery(set, t, night, rng);
+  const updateScenery = scenery(set, t, night, rng, braking?.turn);
   batch(set);
-  const drops = new T.BufferGeometry(),
-    coords = new Float32Array(1200 * 3);
-  for (let i = 0; i < coords.length; i++) coords[i] = (rng() - 0.5) * 36;
-  drops.setAttribute("position", new T.BufferAttribute(coords, 3));
-  const rain = new T.Points(
-    drops,
-    new T.PointsMaterial({
-      color: "#e2f2ff",
-      size: 0.048,
-      transparent: true,
-      opacity: 0.7,
-    }),
-  );
-  rain.visible = wet;
-  scene.add(rain);
-  const cloth = box(stands, red, 0, 2, -W - 4, 1.35, 0.85, 0.04);
-  const marshal = new T.Group();
-  stands.add(marshal);
-  rod(marshal, red, [0, 0.1, 0], [0, 1.4, 0], 0.23);
-  box(marshal, lights, 0, 1.62, 0, 0.33, 0.35, 0.33);
-  marshal.position.set(0, 0, -W - 4);
-  rod(marshal, dark, [0, 1, 0], [0, 2.52, 0], 0.025);
-  const flags = new T.InstancedMesh(
-    new T.BoxGeometry(1.1, 0.66, 0.045),
-    faces.clone(),
-    28,
-  );
-  const bulbs = new T.InstancedMesh(
-    new T.SphereGeometry(0.115, 4, 3),
-    lights,
-    24,
-  );
-
-  const canopies = new T.InstancedMesh(
-    new T.ConeGeometry(0.67, 0.32, 6),
-    person,
-    wet ? 160 : 1,
-  );
+  const rain = wet && !scan && road instanceof T.MeshStandardMaterial
+    ? rainWeather(scene, road, gfx, location.search, alpine ? panorama : undefined)
+    : undefined;
+  // Camera flashes and celebration smoke follow the fitted seat block.
+  const bulbs = new T.InstancedMesh(new T.SphereGeometry(0.115, 4, 3), lights, 24);
   const haze = new T.InstancedMesh(
     new T.SphereGeometry(0.57, 5, 4),
     new T.MeshBasicMaterial({
-      color: 0xff8466,
-      transparent: true,
-      opacity: 0.19,
-      depthWrite: false,
+      color: 0xff8466, transparent: true, opacity: 0.19, depthWrite: false,
     }),
     20,
   );
-  stands.add(flags, bulbs, canopies, haze);
-  for (let i = 0; i < 28; i++)
-    flags.setColorAt(i, new T.Color(i % 2 ? "#ff3546" : "#2bc9cb"));
-  for (let i = 0; i < 160 && wet; i++) {
-    canopies.setMatrixAt(
-      i,
-      matrix.makeTranslation(
-        -88 + (i % 40) * 4.6,
-        2.3 + Math.floor(i / 40) * 1.88,
-        -W - 9 - Math.floor(i / 40) * 3.76,
-      ),
-    );
-    canopies.setColorAt(i, new T.Color(i % 3 ? "#b3bfce" : "#dc3949"));
-  }
-  canopies.visible = wet;
-  function animateCrowd(time: number, state: string, scale: number) {
-    const fx = config.flashes && !config.lowMotion && config.quality !== "Low";
-    crowd.count = Math.round(
-      count * config.density * 0.01 * Math.max(0.5, scale),
-    );
-    crowd.count = Math.min(crowd.count, count);
-    flags.visible = config.density > 10;
+  start.add(bulbs, haze);
+  const { x, z, count } = plan.stand;
+  const spread = 24 * count;
+  function animateCrowd(time: number, state: string) {
+    const fx = !!section && config.density > 0 && config.flashes &&
+      !config.lowMotion && gfx.tier !== "Low";
     bulbs.visible = fx && state === "photo";
     haze.visible = fx && state === "celebrate";
-    const now = config.lowMotion ? 0 : time;
-    cloth.rotation.z = Math.sin(now * 5) * 0.5;
-    cloth.position.x = 0.56;
-    for (let i = 0; i < 28; i++) {
-      matrix.makeRotationZ(
-        Math.sin(i + now * (state === "flag" ? 6 : 2)) * 0.27,
-      );
-      matrix.setPosition(
-        -90 + i * 6.8,
-        2.66 + (i % 3) * 0.46,
-        -W - 9 - (i % 3),
-      );
-      flags.setMatrixAt(i, matrix);
-      if (i < 24 && bulbs.visible)
-        bulbs.setMatrixAt(
-          i,
-          matrix.makeTranslation(
-            -90 + i * 7.7,
-            1.8 + (i % 14) * 0.47,
-            -W - 8 - (i % 14),
-          ),
-        );
-      if (i < 20 && haze.visible)
-        haze.setMatrixAt(
-          i,
-          matrix.makeTranslation(
-            -55 + (i % 3) * 40 + Math.cos(i + now),
-            2 + ((i + now * 2) % 7),
-            -W - 11,
-          ),
-        );
+    if (!bulbs.visible && !haze.visible) return;
+    const particles = bulbs.visible ? bulbs : haze;
+    for (let i = 0; i < particles.count; i++) {
+      const col = x + spread * ((i + 0.5) / particles.count - 0.5);
+      const row = i % 10;
+      particles.setMatrixAt(i, bulbs.visible
+        ? matrix.makeTranslation(col, 2.8 + row * 0.5, z - row + 0.4)
+        : matrix.makeTranslation(col + Math.cos(i + time), 2 + ((i + time * 2) % 7), z - 2));
     }
-    flags.instanceMatrix.needsUpdate = true;
-    bulbs.instanceMatrix.needsUpdate = true;
-    haze.instanceMatrix.needsUpdate = true;
+    particles.instanceMatrix.needsUpdate = true;
   }
   return {
+    updateLights,
     updateScenery,
+    treeRange,
+    updateSurface,
+    mirrorDetails,
     signals,
     line,
-    crowd,
-    cheer,
     rain,
-    stands,
+    section,
     animateCrowd,
-    pulse,
-    wave,
   };
 }

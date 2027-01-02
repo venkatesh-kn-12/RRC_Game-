@@ -56,11 +56,16 @@ try {
   await player.waitForFunction(
     () => document.querySelectorAll(".roster .row").length === 1,
   );
+  assert.equal(await player.inputValue("#bots"), "7");
   await guest.goto(invite);
   assert.equal(await guest.inputValue("#code"), code);
   await guest.fill("#driver", "Sky");
   await guest.click("#join");
   await player.waitForSelector(".roster .row:nth-of-type(3)");
+  for (const page of [player, guest]) {
+    assert.equal(await page.locator("#bots option").count(), 7);
+    assert.equal(await page.inputValue("#bots"), "6");
+  }
   await player.click("#change");
   await player.screenshot({ path: "artifacts/picker.png" });
   assert.equal(await player.locator("[data-track]").count(), 26);
@@ -84,6 +89,13 @@ try {
     () => document.querySelector<HTMLSelectElement>("#bots")?.value === "4",
   );
   assert.ok(await guest.locator("#bots").isDisabled());
+  await player.selectOption("#collisions", "Jolt (experimental)");
+  await guest.waitForFunction(
+    () =>
+      document.querySelector<HTMLSelectElement>("#collisions")
+        ?.selectedIndex === 1,
+  );
+  assert.ok(await guest.locator("#collisions").isDisabled());
   await guest.click("#ready");
   await player.click("#ready");
   await player.waitForSelector("#start:enabled");

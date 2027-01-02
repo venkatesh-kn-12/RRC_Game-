@@ -8,7 +8,12 @@ export type Sample = {
   maps: number;
   scale: number;
 };
-export function recorder(renderer: WebGLRenderer, scene: Scene, room: Scene) {
+export function recorder(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  room: Scene,
+  quality = config.quality,
+) {
   const samples: Record<string, Sample[]> = {},
     events: { name: string; at: number }[] = [];
   const query = new URLSearchParams(location.search),
@@ -26,7 +31,7 @@ export function recorder(renderer: WebGLRenderer, scene: Scene, room: Scene) {
       apexCapture: {
         samples,
         events,
-        quality: config.quality,
+        quality,
         gpu: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
       },
     });

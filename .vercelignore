@@ -2,6 +2,7 @@ artifacts
 dist
 docs
 node_modules
+art_source
 .venv
 venv
 .env*
@@ -12,6 +13,7 @@ runs
 checkpoints
 wandb
 .codex
+.agents
 .aws
 .ssh
 **/__pycache__

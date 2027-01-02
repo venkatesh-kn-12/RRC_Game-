@@ -26,7 +26,7 @@ export class Standings {
       car.laps[0] !== replica.laps[0] ||
       car.tick !== replica.tick ||
       car.s !== replica.s ||
-      car.damage !== 0
+      car.hadContact
     )
       return false;
     const next = [

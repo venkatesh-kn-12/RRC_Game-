@@ -60,7 +60,8 @@ export function grid(t: Circuit, id = 0, cfg = base, laps = 1) {
     fuel: Math.max(cfg.fuel, Math.ceil(t.length * laps * 0.00085 + 2)),
     down: 0,
     drag: 0,
-    damage: 0,
+    damage: 0, // Kept at zero for older clients and recorded telemetry.
+    hadContact: false,
     hit: 0,
     gas: 0,
     brake: 0,
@@ -76,6 +77,22 @@ export function grid(t: Circuit, id = 0, cfg = base, laps = 1) {
   };
 }
 export type Car = ReturnType<typeof grid>;
+export interface Contacts {
+  wall(
+    c: Car,
+    t: Circuit,
+    at: ReturnType<Circuit["project"]>,
+  ): boolean | undefined;
+  pair(a: Car, b: Car): void;
+  kerb(c: Car, t: Circuit, x: number, z: number): number | undefined;
+  debris(
+    t: Circuit,
+    s: number,
+    x: number,
+    y: number,
+    z: number,
+  ): { x: number; y: number; z: number } | undefined;
+}
 const rnd = (v: number) => Math.round(v * 1e9) / 1e9;
 export function reset(c: Car, t: Circuit, cfg = base) {
   const s = Math.min(c.s, (c.lap + 1) * t.length - 6),
@@ -99,6 +116,7 @@ export function reset(c: Car, t: Circuit, cfg = base) {
     reverseHold: 0,
     shift: 0,
     damage: 0,
+    hadContact: false,
   });
   for (const w of c.wheels) w.omega = 0;
 }
@@ -117,7 +135,14 @@ const compounds: Record<string, [number, number]> = {
   Medium: [1, 1],
   Hard: [0.94, 0.68],
 };
-export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
+export function step(
+  c: Car,
+  input: Input,
+  t: Circuit,
+  cfg = base,
+  draft = 0,
+  contacts?: Contacts,
+) {
   if (c.done) return;
   const h = 1 / cfg.hz,
     m = cfg.mass + c.fuel,
@@ -134,7 +159,7 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
   // Reduce automatic centering while the driver is deliberately steering.
   const assistScale = steering * (1 - 0.75 * Math.abs(input.steer));
   const want = clamp(
-    input.steer * lock + assistScale * (err + offset) * 0.45 + c.damage * 0.012,
+    input.steer * lock + assistScale * (err + offset) * 0.45,
     -0.54,
     0.54,
   );
@@ -172,18 +197,18 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
   const direction = reverse ? -1 : 1;
   // Lift first for assisted braking. Manual braking always takes priority.
   const assisted = cfg.brakeHelp && !bot;
-  const help =
-    assisted && u > 25 ? pilot(c, t, [], 1.08).brake : 0;
+  const help = assisted && u > 25 ? pilot(c, t, [], 1.08).brake : 0;
   const wantBrake = reverse
     ? Number(!backing)
     : Math.max(clamp(input.brake, 0, 1), c.gas > 0 ? 0 : help);
-  const brake =
-    c.brake + clamp(wantBrake - c.brake, -h * 13, h * 16);
+  const brake = c.brake + clamp(wantBrake - c.brake, -h * 13, h * 16);
   // Feather the throttle near the reverse speed limit. Releasing the
   // pedal or pressing Gas brakes to a stop before first gear engages.
   const wantGas = reverse
     ? 0.32 * clamp(reverseSpeed + u, 0, 1)
-    : help > 0 ? 0 : clamp(input.gas, 0, 1);
+    : help > 0
+      ? 0
+      : clamp(input.gas, 0, 1);
   const gas =
     (assisted || reverse) && brake > 0
       ? 0
@@ -213,7 +238,6 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
     (0.76 + cfg.wing * 0.02) *
     u *
     u *
-    (1 - c.damage * 0.55) *
     (1 - 0.24 * draft) *
     clamp(1 + (cfg.height - c.y) * 2, 0.68, 1.12);
   c.drag = (cfg.drag + 0.01 * cfg.wing) * u * abs * (1 - 0.33 * draft);
@@ -238,11 +262,17 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
     const x = (front ? 1 - cfg.front : -cfg.front) * cfg.wheelbase,
       z = (side * cfg.track) / 2;
     const gap = Math.abs(c.d + z) - t.data.width / 2;
-    const kerb = gap > 0 && gap < t.data.kerb;
-    w.surface =
-      gap <= 0 ? t.data.surface : kerb ? "kerb" : gap < 3 ? "grass" : "gravel";
+    const bump = contacts?.kerb(c, t, x, z);
+    const kerb = contacts ? bump !== undefined : gap > 0 && gap < t.data.kerb;
+    w.surface = kerb
+      ? "kerb"
+      : gap <= 0
+        ? t.data.surface
+        : gap < 3
+          ? "grass"
+          : "gravel";
     const ground = kerb
-      ? 0.014 + 0.009 * sin((c.s + x) * 4)
+      ? (bump ?? 0.014 + 0.009 * sin((c.s + x) * 4))
       : gap > 0
         ? 0.007 * sin((c.s + x) * 6)
         : 0.0007 * sin((c.s + x) * 1.4);
@@ -269,7 +299,7 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
       vy = (v + c.r * x) * cs - (u - c.r * z) * sn;
     w.slip = atan2(vy, Math.max(4, Math.abs(vx)));
     const mu =
-      (gap <= 0 ? (wet ? 0.94 : 1.74) : kerb ? 1.13 : gap < 3 ? 0.58 : 0.43) *
+      (kerb ? 1.13 : gap <= 0 ? (wet ? 0.94 : 1.74) : gap < 3 ? 0.58 : 0.43) *
       grip *
       (1 - 0.32 * w.wear) *
       clamp(1 - ((w.temp - 92) / 107) ** 2, 0.52, 1) *
@@ -289,10 +319,11 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
         : (1 - gas) * clamp(abs / 8, 0, 1) * (85 + c.rpm * 0.018);
     const long =
       thrust -
-      direction * Math.min(
-        braking + engineBrake,
-        Math.max(0, direction * ((m * vx) / (4 * h) + thrust)),
-      ) -
+      direction *
+        Math.min(
+          braking + engineBrake,
+          Math.max(0, direction * ((m * vx) / (4 * h) + thrust)),
+        ) -
       (gap > 0 ? (gap > 3 ? 250 : 95) : 26) * clamp(vx, -1, 1);
     // Quasi-static contact patch with compliant wheelspin beyond the peak.
     const over = long / Math.max(10, peak),
@@ -397,20 +428,19 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
   c.z = rnd(c.z + (c.u * sn + c.v * cs) * h);
   c.hit = Math.max(0, c.hit - h);
   c.feedback = clamp(-(c.wheels[0].fy + c.wheels[1].fy) / 11000, -1, 1);
-  const p = t.project(c.x, c.z, c.s);
+  let p = t.project(c.x, c.z, c.s);
   const side = Math.sign(p.d),
     limit = t.data.width / 2 + barrierOffset(t.data) - 1;
-  if (Math.abs(p.d) > limit) {
+  if (contacts) {
+    if (contacts.wall(c, t, p)) p = t.project(c.x, c.z, p.s);
+  } else if (Math.abs(p.d) > limit) {
     const a = c.yaw - p.yaw,
       impact = (c.u * sin(a) + c.v * cos(a)) * side;
     if (impact > 0) {
       c.u -= 1.27 * impact * sin(a) * side;
       c.v -= 1.27 * impact * cos(a) * side;
       c.r *= 0.36;
-      if (impact > 2) {
-        c.hit = 1;
-        c.damage = clamp(c.damage + impact * 0.01, 0, 1);
-      }
+      if (impact > 2) markContact(c);
     }
     c.x += (p.d - limit * side) * sin(p.yaw);
     c.z -= (p.d - limit * side) * cos(p.yaw);
@@ -433,6 +463,12 @@ export function step(c: Car, input: Input, t: Circuit, cfg = base, draft = 0) {
   }
   c.s = p.s;
   c.d = p.d;
+}
+// Contact affects the immediate impulse, feedback and clean-run eligibility.
+// It never feeds back into the rack, aerodynamic load or car geometry.
+export function markContact(c: Car) {
+  c.hit = 1;
+  c.hadContact = true;
 }
 export function collide(a: Car, b: Car) {
   if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) return;
@@ -470,10 +506,7 @@ export function collide(a: Car, b: Car) {
     c.z += sign * nz * penetration * 0.501;
     c.u += sign * hit * x;
     c.v += sign * hit * z;
-    if (hit > 1) {
-      c.hit = 1;
-      c.damage = Math.min(1, c.damage + hit * 0.012);
-    }
+    if (hit > 1) markContact(c);
   }
 }
 export function pilot(c: Car, t: Circuit, others: Car[], skill = 1): Input {
@@ -570,6 +603,7 @@ export function advance(
   skill: number,
   contact = true,
   driverSetups?: readonly Setup[],
+  contacts?: Contacts,
 ) {
   for (const c of cars) {
     if (c.done) continue;
@@ -600,6 +634,7 @@ export function advance(
       t,
       input ? (driverSetups?.[c.id] ?? cfg) : { ...botSetup, hz: cfg.hz },
       draft,
+      contacts,
     );
     if (c.lap >= laps) c.done = true;
   }
@@ -612,5 +647,5 @@ export function advance(
           (t.data.name !== "Suzuka" ||
             Math.abs(t.elevation(cars[i].s) - t.elevation(cars[j].s)) < 3)
         )
-          collide(cars[i], cars[j]);
+          (contacts?.pair ?? collide)(cars[i], cars[j]);
 }

@@ -9,6 +9,7 @@ COPY shared shared
 COPY server server
 COPY src src
 COPY public public
+COPY assets assets
 RUN npm run build
 FROM base AS training
 COPY training training

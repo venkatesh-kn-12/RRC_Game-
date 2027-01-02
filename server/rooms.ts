@@ -1,4 +1,6 @@
 import { DriverWorker } from "./driver";
+import { loadContacts } from "../sim/contacts";
+import type { Contacts } from "../sim/physics";
 import { observe, controls as toControls } from "../sim/neural";
 import { Standings } from "./board";
 import { checkModel, drive, type Model } from "../sim/policy";
@@ -7,6 +9,7 @@ import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { Circuit, tracks, clamp } from "../sim/tracks";
 import { roomCode } from "../shared/hosting";
+import { benchmarkCapacity, botCount, raceCapacity } from "../shared/grid";
 import {
   advance,
   playerAids,
@@ -36,10 +39,14 @@ type Driver = {
   lastReset: number;
 };
 type Room = {
+  jolt: boolean;
+  contacts?: Contacts;
+  preparing?: boolean;
   code: string;
   track: number;
   weather: string;
-  bots: number;
+  requestedBots: number;
+  capacity: number;
   laps: number;
   drivers: Driver[];
   start: number;
@@ -55,9 +62,13 @@ const send = (s: WebSocket, data: unknown) => {
   if (s.readyState === 1 && s.bufferedAmount < 150000)
     s.send(JSON.stringify(data));
 };
+// Keep the host's choice when a friend takes a bot's slot and then leaves.
+function roomBots(room: Room) {
+  return botCount(room.requestedBots, room.drivers.length, room.capacity);
+}
 function update(room: Room) {
-  const { code, track, laps, weather, bots, start, skill, contact, assist } =
-    room;
+  const { code, track, laps, weather, start, skill, contact, assist } = room;
+  const bots = roomBots(room);
   room.drivers.forEach((d, id) => {
     send(d.socket, {
       code,
@@ -66,6 +77,7 @@ function update(room: Room) {
       laps,
       weather,
       bots,
+      jolt: room.jolt,
       start,
       skill,
       contact,
@@ -87,6 +99,7 @@ function bounded(x: unknown, min: number, max: number) {
   return typeof x === "number" && Number.isFinite(x) ? clamp(x, min, max) : min;
 }
 export type RoomProbe = {
+  benchmark?: boolean;
   tick(ms: number, steps: number): void;
   record(accepted: boolean, car: Car, replica: Car): void;
 };
@@ -104,6 +117,8 @@ export function rooms(
   const ws = new WebSocketServer({ noServer: true, maxPayload: 240000 });
   const rankings = new Standings();
   const active = new Map<string, Room>();
+  // Only the in-process load test can opt into a larger simulated field.
+  const capacity = probe?.benchmark ? benchmarkCapacity : raceCapacity;
   const allowed = new Set(options.origins);
   const waiting = new Set<WebSocket>();
   const heartbeat = setInterval(() => {
@@ -150,7 +165,7 @@ export function rooms(
       stamp = Date.now(),
       count = 0;
     const fail = (error: string) => send(socket, { error });
-    socket.on("message", (raw) => {
+    socket.on("message", async (raw) => {
       if (Date.now() - stamp > 1000) {
         count = 0;
         stamp = Date.now();
@@ -194,13 +209,15 @@ export function rooms(
                 ? m.weather
                 : "Clear";
             room = {
+              jolt: m.jolt === true,
               code,
               track,
               ceremony: m.ceremony !== false,
               contact: m.contact !== false,
               assist: playerAids.assist,
               laps: Math.floor(bounded(m.laps, 1, 12)),
-              bots: Math.floor(bounded(m.bots, 0, 12)),
+              requestedBots: botCount(m.bots, 1, capacity),
+              capacity,
               weather,
               drivers: [],
               t: new Circuit({
@@ -228,7 +245,7 @@ export function rooms(
           } else {
             if (m.key)
               return fail("Your seat expired. Join again with the room code.");
-            if (room.start || room.drivers.length >= 8)
+            if (room.start || room.drivers.length >= raceCapacity)
               return fail("Race started or grid full.");
             driver = {
               setup: {
@@ -279,8 +296,9 @@ export function rooms(
                 : room.weather;
             room.ceremony = m.ceremony !== false;
             room.track = track;
+            room.jolt = m.jolt === true;
             room.weather = weather;
-            room.bots = Math.floor(bounded(m.bots, 0, 12));
+            room.requestedBots = botCount(m.bots, 1, capacity);
             room.laps = Math.floor(bounded(m.laps, 1, 12));
             room.skill = bounded(m.skill, 0.65, 1.1);
             room.contact = m.contact !== false;
@@ -298,13 +316,36 @@ export function rooms(
             driver === room.drivers[0] &&
             room.drivers.every((d) => d.ready && !d.away)
           ) {
+            if (room.preparing) return;
+            if (room.jolt) {
+              const loading = room;
+              loading.preparing = true;
+              try {
+                loading.contacts = await loadContacts();
+              } catch {
+                return fail(
+                  "Jolt failed to load. Recreate the room with classic collisions.",
+                );
+              } finally {
+                loading.preparing = false;
+              }
+              if (
+                !driver ||
+                room !== loading ||
+                !loading.jolt ||
+                loading.drivers[0] !== driver ||
+                driver.socket !== socket ||
+                !loading.drivers.every((d) => d.ready && !d.away)
+              )
+                return;
+            } else room.contacts = undefined;
             room.start = Date.now() + 50500; // Fallback if a participant stalls while loading.
             if (!room.contact && room.laps === 1)
               room.drivers.forEach((d, i) => {
                 d.replica = grid(room!.t, i);
               });
             room.cars = Array.from(
-              { length: room.drivers.length + room.bots },
+              { length: room.drivers.length + roomBots(room) },
               (_, i) => grid(room!.t, i, defaults, room!.laps),
             );
           }
@@ -409,7 +450,17 @@ export function rooms(
             controls.set(i, d.input);
           }
           if (d.replica)
-            advance([d.replica], r.t, d.setup, controls, 1, 1, false);
+            advance(
+              [d.replica],
+              r.t,
+              d.setup,
+              controls,
+              1,
+              1,
+              false,
+              undefined,
+              r.contacts,
+            );
         });
         advance(
           r.cars,
@@ -420,6 +471,7 @@ export function rooms(
           r.skill,
           r.contact,
           setups,
+          r.contacts,
         );
         r.drivers.forEach((d, i) => {
           if (d.replica && r.cars[i].done) {
@@ -436,7 +488,8 @@ export function rooms(
                     : "PPO"
                 : "Human",
               r.weather,
-              d.setup.brakeHelp ? "Brake help" : r.assist,
+              (d.setup.brakeHelp ? "Brake help" : r.assist) +
+                (r.jolt ? " · Jolt" : ""),
             );
             probe?.record(accepted, r.cars[i], d.replica);
             d.replica = undefined;

@@ -259,7 +259,7 @@ export function evaluate(m: Model, index = m.held) {
   const samples: number[] = [];
   let points = 0,
     last = 0;
-  for (let i = 0; i < 3600 && !c.lap && !c.damage; i++) {
+  for (let i = 0; i < 3600 && !c.lap && !c.hadContact; i++) {
     const u = drive(m, c, t),
       s = c.s;
     move(c, t, u);

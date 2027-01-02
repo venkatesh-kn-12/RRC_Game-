@@ -147,16 +147,34 @@ test("steady circle, lateral acceleration follows v²/R", () => {
   for (let i = 0; i < 1500; i++) step(c, pilot(c, t, [], 0.8), t, botSetup);
   assert.ok(Math.abs(c.d) < 3 && Math.abs(c.az - (c.u * c.u) / 140) < 1);
 });
-test("contact resolves, damages car, reset restores steering", () => {
+test("repeated car and barrier hits preserve steering and downforce without a reset", () => {
   const t = new Circuit(tracks[0]),
     a = grid(t),
     b = grid(t);
-  b.x += 4;
-  a.u = 15;
-  collide(a, b);
-  assert.ok(b.u > 0 && a.u < 15 && b.damage > 0);
+  for (let i = 0; i < 12; i++) {
+    Object.assign(b, { x: a.x + 4, z: a.z, yaw: a.yaw, u: 0 });
+    a.u = 15;
+    collide(a, b);
+    assert.ok(b.u > 0 && a.u < 15 && b.hadContact && a.hadContact);
+    assert.equal(a.damage + b.damage, 0);
+    const d = t.data.width / 2 + 15;
+    Object.assign(b, t.at(0, d), { s: 0, d, u: 25, v: 12, hit: 0 });
+    step(b, neutral(), t);
+    assert.equal(b.hit, 1);
+    assert.equal(b.damage, 0);
+  }
+  // Compare at identical velocity and wheel loads, without repairing the car.
+  const clean = structuredClone(b);
+  clean.hadContact = false;
+  clean.hit = 0;
+  for (const steer of [0, 0.7, -0.7, 0]) {
+    for (const car of [b, clean]) step(car, { ...neutral(), steer }, t);
+    assert.equal(b.steer, clean.steer);
+    assert.equal(b.down, clean.down);
+    assert.equal(b.yaw, clean.yaw);
+  }
   reset(b, t);
-  assert.equal(b.damage, 0);
+  assert.equal(b.hadContact, false);
 });
 test("twenty car launch performance", () => {
   const t = new Circuit(tracks[0]),
@@ -197,7 +215,7 @@ test("a faster bot passes a slower car on either side without contact", () => {
           assert.ok(Math.abs(bot.d - lead.d) > 2.1);
       }
       assert.ok(bot.s >= lead.s + 8);
-      assert.equal(lead.damage + bot.damage, 0);
+      assert.ok(!lead.hadContact && !bot.hadContact);
     }
   }
 });

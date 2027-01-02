@@ -9,6 +9,12 @@ dist-ssr/
 
 # Local captures, release bundles, logs and test reports
 artifacts/
+art_source/mixamo/
+art_source/references/
+art_source/rb22.bin
+art_source/*.blend
+art_source/*.blend[0-9]*
+assets/spielberg-fans/
 *.log
 coverage/
 .nyc_output/
